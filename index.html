@@ -165,20 +165,14 @@
   <div class="spacer" style="flex:20.3"></div>
 </section>
 
-<!-- ======================= 3. HOME ======================= -->
-<section id="screen-home" class="screen" aria-label="홈 화면">
+<!-- ======================= 3. APP (홈 · 과제 · 성적 · 내 정보) ======================= -->
+<section id="screen-home" class="screen" aria-label="앱 화면">
   <div class="home-scroll">
 
-    <!-- 헤더 -->
+    <!-- 공통 헤더 -->
     <header class="home-header">
       <div class="home-logo">Studing</div>
       <div class="header-actions">
-        <button class="class-pill" type="button">
-          중2 수학반
-          <svg viewBox="0 0 12 12" fill="none" stroke="#3D3D3D" stroke-width="1.8" aria-hidden="true">
-            <path d="M2.5 4.5 L6 8 L9.5 4.5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </button>
         <button class="bell-btn" type="button" aria-label="알림">
           <svg viewBox="0 0 24 24" fill="none" stroke="#3D3D3D" stroke-width="1.9" aria-hidden="true">
             <path d="M12 4 C9 4 7.2 6 7.2 8.6 C7.2 12.4 5.8 13.6 5.8 13.6 H18.2 C18.2 13.6 16.8 12.4 16.8 8.6 C16.8 6 15 4 12 4 Z" stroke-linejoin="round"/>
@@ -189,78 +183,156 @@
       </div>
     </header>
 
-    <!-- 인사 -->
-    <section class="hero">
-      <div class="hero-text">
-        <p class="hero-greet">김민수님, 반가워요!</p>
-        <h1 class="hero-title">오늘도 하나씩,<br>함께 풀어봐요!</h1>
-      </div>
-      <img class="hero-char" src="assets/characters/orange.png" alt="" width="110" height="110">
-    </section>
+    <!-- ---------- 탭 1: 홈 ---------- -->
+    <div class="tab-panel" id="panel-home">
 
-    <!-- QR 제출 -->
-    <section class="cta-card">
-      <img class="cta-char" src="assets/characters/yellow.png" alt="" width="66" height="66">
-      <p class="cta-eyebrow">LET'S STUDY!</p>
-      <h2 class="cta-title">다 풀었다면 제출해요!</h2>
-      <p class="cta-desc">종이 문항지의 QR코드를 스캔해 주세요.</p>
-      <button class="cta-btn" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="M4 8.5 V5.5 A1.5 1.5 0 0 1 5.5 4 H8.5" stroke-linecap="round"/>
-          <path d="M15.5 4 H18.5 A1.5 1.5 0 0 1 20 5.5 V8.5" stroke-linecap="round"/>
-          <path d="M20 15.5 V18.5 A1.5 1.5 0 0 1 18.5 20 H15.5" stroke-linecap="round"/>
-          <path d="M8.5 20 H5.5 A1.5 1.5 0 0 1 4 18.5 V15.5" stroke-linecap="round"/>
-          <rect x="7.5" y="7.5" width="4" height="4" rx="0.6" fill="currentColor" stroke="none"/>
-          <rect x="13" y="7.5" width="3.5" height="3.5" rx="0.6" fill="currentColor" stroke="none"/>
-          <rect x="7.5" y="13" width="3.5" height="3.5" rx="0.6" fill="currentColor" stroke="none"/>
-          <path d="M13.5 13.5 H16.5 V16.5 H13.5 Z" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        QR로 답안 제출하기
-      </button>
-      <button class="cta-link" type="button">학습번호 직접 입력 <span class="chev">›</span></button>
-    </section>
+      <!-- 인사 -->
+      <section class="hero">
+        <div class="hero-text">
+          <p class="hero-greet" id="hero-greet">친구님, 반가워요!</p>
+          <h1 class="hero-title">오늘도 하나씩,<br>함께 풀어봐요!</h1>
+        </div>
+        <img class="hero-char" src="assets/characters/orange.png" alt="" width="110" height="110">
+      </section>
 
-    <!-- 나의 학습 -->
-    <section class="block">
+      <!-- QR 제출 (카드 대신 전면 컬러 밴드) -->
+      <section class="cta-band">
+        <img class="cta-char" src="assets/characters/yellow.png" alt="" width="66" height="66">
+        <p class="cta-eyebrow">LET'S STUDY!</p>
+        <h2 class="cta-title">다 풀었다면 제출해요!</h2>
+        <p class="cta-desc">종이 문항지의 QR코드를 스캔해 주세요.</p>
+        <button class="cta-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 8.5 V5.5 A1.5 1.5 0 0 1 5.5 4 H8.5" stroke-linecap="round"/>
+            <path d="M15.5 4 H18.5 A1.5 1.5 0 0 1 20 5.5 V8.5" stroke-linecap="round"/>
+            <path d="M20 15.5 V18.5 A1.5 1.5 0 0 1 18.5 20 H15.5" stroke-linecap="round"/>
+            <path d="M8.5 20 H5.5 A1.5 1.5 0 0 1 4 18.5 V15.5" stroke-linecap="round"/>
+            <rect x="7.5" y="7.5" width="4" height="4" rx="0.6" fill="currentColor" stroke="none"/>
+            <rect x="13" y="7.5" width="3.5" height="3.5" rx="0.6" fill="currentColor" stroke="none"/>
+            <rect x="7.5" y="13" width="3.5" height="3.5" rx="0.6" fill="currentColor" stroke="none"/>
+            <path d="M13.5 13.5 H16.5 V16.5 H13.5 Z" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          QR로 답안 제출하기
+        </button>
+        <button class="cta-link" type="button">학습번호 직접 입력 <span class="chev">›</span></button>
+      </section>
+
+      <!-- 나의 학습 -->
+      <section class="block">
+        <div class="section-head">
+          <h3>나의 학습</h3>
+          <button class="section-link" type="button" data-goto="grades">성적 보기 <span class="chev">›</span></button>
+        </div>
+        <div class="stats-row">
+          <div class="stat">
+            <p class="stat-label">제출할 과제</p>
+            <p class="stat-value" id="stat-pending">2<span>개</span></p>
+            <img class="stat-char" src="assets/characters/pink.png" alt="" width="52" height="49">
+          </div>
+          <div class="stat">
+            <p class="stat-label">평균 점수</p>
+            <p class="stat-value">87<span>점</span></p>
+            <img class="stat-char" src="assets/characters/green.png" alt="" width="56" height="54">
+          </div>
+        </div>
+      </section>
+
+      <!-- 제출할 과제 -->
+      <section class="block">
+        <div class="section-head">
+          <h3>제출할 과제</h3>
+          <button class="section-link" type="button" data-goto="assignments">전체 보기 <span class="chev">›</span></button>
+        </div>
+        <div class="list" id="home-task-list"></div>
+      </section>
+    </div>
+
+    <!-- ---------- 탭 2: 과제 ---------- -->
+    <div class="tab-panel" id="panel-assignments" hidden>
+      <h2 class="panel-title">과제
+        <img class="panel-mascot" src="assets/characters/blue.png" alt="" width="36" height="50">
+      </h2>
+      <div class="list" id="all-task-list"></div>
+    </div>
+
+    <!-- ---------- 탭 3: 성적 (그래프 빈 골격 — 값 없음) ---------- -->
+    <div class="tab-panel" id="panel-grades" hidden>
+      <h2 class="panel-title">성적</h2>
+
       <div class="section-head">
-        <h3>나의 학습</h3>
-        <a href="#" class="section-link">성적 보기 <span class="chev">›</span></a>
+        <h3>과제 점수 추이</h3>
       </div>
-      <div class="stat-grid">
-        <div class="stat-card">
-          <p class="stat-label">제출할 과제</p>
-          <p class="stat-value">2<span>개</span></p>
-          <img class="stat-char pink" src="assets/characters/pink.png" alt="" width="52" height="49">
-        </div>
-        <div class="stat-card green">
-          <p class="stat-label">평균 점수</p>
-          <p class="stat-value">87<span>점</span></p>
-          <img class="stat-char green" src="assets/characters/green.png" alt="" width="56" height="54">
-        </div>
-      </div>
-    </section>
+      <svg class="chart" viewBox="0 0 350 180" xmlns="http://www.w3.org/2000/svg"
+           role="img" aria-label="점수 추이 그래프 틀 (아직 데이터 없음)">
+        <!-- 눈금선 -->
+        <line x1="42" y1="16" x2="342" y2="16" stroke="#3D3D3D" stroke-opacity=".2" stroke-dasharray="5 5"/>
+        <line x1="42" y1="86" x2="342" y2="86" stroke="#3D3D3D" stroke-opacity=".2" stroke-dasharray="5 5"/>
+        <!-- 축 -->
+        <line x1="42" y1="12" x2="42" y2="156" stroke="#3D3D3D" stroke-width="2" stroke-linecap="round"/>
+        <line x1="42" y1="156" x2="342" y2="156" stroke="#3D3D3D" stroke-width="2" stroke-linecap="round"/>
+        <!-- x축 눈금 -->
+        <g stroke="#3D3D3D" stroke-width="2" stroke-linecap="round">
+          <line x1="42" y1="156" x2="42" y2="163"/>
+          <line x1="102" y1="156" x2="102" y2="163"/>
+          <line x1="162" y1="156" x2="162" y2="163"/>
+          <line x1="222" y1="156" x2="222" y2="163"/>
+          <line x1="282" y1="156" x2="282" y2="163"/>
+          <line x1="342" y1="156" x2="342" y2="163"/>
+        </g>
+        <!-- y축 눈금값 -->
+        <text class="chart-tick" x="34" y="20" text-anchor="end">100</text>
+        <text class="chart-tick" x="34" y="90" text-anchor="end">50</text>
+        <text class="chart-tick" x="34" y="160" text-anchor="end">0</text>
+      </svg>
+      <p class="chart-caption">채점이 완료되면 점수 추이가 표시됩니다.</p>
 
-    <!-- 제출할 과제 -->
-    <section class="block">
-      <div class="section-head">
-        <h3>제출할 과제</h3>
-        <a href="#" class="section-link">전체 보기 <span class="chev">›</span></a>
-      </div>
-      <div class="task-card">
-        <div class="task-icon">
-          <img src="assets/characters/blue.png" alt="" width="30" height="42">
+      <div class="list metric-list">
+        <div class="list-row between">
+          <span class="metric-key">평균 점수</span><span class="metric-val">—</span>
         </div>
-        <p class="task-title">사각형의 성질 TEST 03</p>
-        <span class="task-badge">오늘 마감</span>
+        <div class="list-row between">
+          <span class="metric-key">최고 점수</span><span class="metric-val">—</span>
+        </div>
+        <div class="list-row between">
+          <span class="metric-key">제출한 과제</span><span class="metric-val">—</span>
+        </div>
       </div>
-    </section>
+    </div>
+
+    <!-- ---------- 탭 4: 내 정보 ---------- -->
+    <div class="tab-panel" id="panel-profile" hidden>
+      <h2 class="panel-title">내 정보</h2>
+
+      <div class="profile-head">
+        <img src="assets/characters/yellow.png" alt="" width="64" height="64">
+        <div>
+          <p class="profile-name" id="profile-name">—</p>
+          <p class="profile-sub">STUDING 계정</p>
+        </div>
+      </div>
+
+      <div class="list">
+        <div class="list-row between">
+          <span class="info-key">이름</span><span class="info-val" id="info-name">—</span>
+        </div>
+        <div class="list-row between">
+          <span class="info-key">생일</span><span class="info-val" id="info-birth">—</span>
+        </div>
+        <div class="list-row between">
+          <span class="info-key">알림</span>
+          <button class="switch" id="notif-switch" type="button" role="switch"
+                  aria-checked="true" aria-label="알림 설정"></button>
+        </div>
+        <button class="list-row between logout" id="logout-btn" type="button">로그아웃</button>
+      </div>
+    </div>
 
     <div class="home-tail" aria-hidden="true"></div>
   </div>
 
   <!-- 하단 탭바 -->
   <nav class="bottom-nav" aria-label="메뉴">
-    <button class="nav-btn active" type="button">
+    <button class="nav-btn active" type="button" data-tab="home">
       <span class="nav-ic">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
           <path d="M4 10.8 L12 4 L20 10.8 V19.2 A1.2 1.2 0 0 1 18.8 20.4 H15 V14.6 H9 V20.4 H5.2 A1.2 1.2 0 0 1 4 19.2 Z" stroke-linejoin="round"/>
@@ -268,7 +340,7 @@
       </span>
       <span class="nav-label">홈</span>
     </button>
-    <button class="nav-btn" type="button">
+    <button class="nav-btn" type="button" data-tab="assignments">
       <span class="nav-ic">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
           <rect x="5" y="4.5" width="14" height="16" rx="2"/>
@@ -278,7 +350,7 @@
       </span>
       <span class="nav-label">과제</span>
     </button>
-    <button class="nav-btn" type="button">
+    <button class="nav-btn" type="button" data-tab="grades">
       <span class="nav-ic">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
           <path d="M5 20 V12.5 M12 20 V5 M19 20 V9.5" stroke-linecap="round"/>
@@ -286,7 +358,7 @@
       </span>
       <span class="nav-label">성적</span>
     </button>
-    <button class="nav-btn" type="button">
+    <button class="nav-btn" type="button" data-tab="profile">
       <span class="nav-ic">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
           <circle cx="12" cy="8" r="3.6"/>

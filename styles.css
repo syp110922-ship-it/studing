@@ -1,6 +1,7 @@
 /* ============================================================
    STUDING — 디자인 시스템
-   배경: 크림 / 텍스트: #3D3D3D / 스플래시·로그인 폰트 통일
+   배경: 크림 / 텍스트·외곽선: #3D3D3D
+   카드 최소화 → 구분선 기반 플랫 레이아웃 / 폰(390~430px) 기준
    ============================================================ */
 
 @font-face{
@@ -40,7 +41,7 @@
 }
 
 :root{
-  --cream:#FAF9D7;          /* 공통 배경 (스플래시·로그인과 동일) */
+  --cream:#FAF9D7;          /* 공통 배경 (스플래시·로그인·앱 동일) */
   --cream-deep:#EFECBB;     /* 바깥 프레임 */
   --ink:#3D3D3D;            /* 공통 텍스트/외곽선 */
   --card-white:#FFFDF7;
@@ -49,7 +50,6 @@
   --green-card:#DDEAD8;
   --pill-gray:#DBD9D8;
   --nav-active:#F3E094;
-  --icon-bg:#F4E4A9;
   --badge-pink:#FADCEC;
   --muted:#6F6F64;
   --nav-muted:#9B9B90;
@@ -260,17 +260,16 @@ img{ display:block; }
 }
 
 /* ============================================================
-   3. HOME
+   3. APP — 홈 · 과제 · 성적 · 내 정보 (구분선 플랫 레이아웃)
    ============================================================ */
 #screen-home{ display:block; }
-#screen-home.active{ display:block; }
 
 .home-scroll{
   min-height:100%;
   padding:0 20px;
 }
 
-/* ---- 헤더 ---- */
+/* ---- 공통 헤더 ---- */
 .home-header{
   display:flex;
   align-items:center;
@@ -289,18 +288,6 @@ img{ display:block; }
 }
 .header-actions{ display:flex; align-items:center; gap:10px; }
 
-.class-pill{
-  display:flex; align-items:center; gap:7px;
-  height:36px; padding:0 14px;
-  background:var(--pure-white);
-  border:var(--line);
-  border-radius:999px;
-  font-size:13px; font-weight:600;
-  color:var(--ink);
-}
-.class-pill svg{ width:11px; height:11px; }
-.class-pill:active{ background:var(--nav-active); }
-
 .bell-btn{
   position:relative;
   width:40px; height:40px;
@@ -318,7 +305,27 @@ img{ display:block; }
   border:1.5px solid var(--pure-white);
 }
 
-/* ---- 인사 + 캐릭터 ---- */
+/* ---- 탭 패널 ---- */
+.tab-panel[hidden]{ display:none; }
+.panel-title{
+  position:relative;
+  margin:16px 0 16px;
+  font-size:26px;
+  font-weight:800;
+  letter-spacing:-.02em;
+  color:var(--ink);
+}
+.panel-mascot{
+  position:absolute;
+  right:2px;
+  top:50%;
+  transform:translateY(-52%);
+  width:36px;
+  height:auto;
+  pointer-events:none;
+}
+
+/* ---- 인사 (홈) ---- */
 .hero{
   position:relative;
   margin-top:16px;
@@ -349,14 +356,12 @@ img{ display:block; }
   50%{ transform:translateY(-7px); }
 }
 
-/* ---- QR 제출 카드 ---- */
-.cta-card{
+/* ---- QR 제출 밴드 (카드 아닌 전면 컬러 밴드) ---- */
+.cta-band{
   position:relative;
-  margin-top:22px;
+  margin:24px -20px 0;
+  padding:24px 20px 22px;
   background:var(--yellow-card);
-  border:var(--line);
-  border-radius:20px;
-  padding:22px 20px 18px;
 }
 .cta-char{
   position:absolute;
@@ -409,93 +414,86 @@ img{ display:block; }
 .chev{ font-weight:400; font-size:1.15em; line-height:1; }
 .cta-link:active{ opacity:.6; }
 
-/* ---- 섹션 공통 ---- */
+/* ---- 섹션 머리 (구분선) ---- */
 .block{ margin-top:26px; }
 .section-head{
   display:flex; align-items:baseline; justify-content:space-between;
-  margin-bottom:13px;
+  padding-bottom:10px;
+  border-bottom:var(--line);
 }
 .section-head h3{
   margin:0;
-  font-size:22px; font-weight:700;
+  font-size:20px; font-weight:700;
   letter-spacing:-.01em;
   color:var(--ink);
 }
 .section-link{
   font-size:14px; font-weight:500;
   color:var(--muted);
-  text-decoration:none;
 }
 .section-link:active{ opacity:.6; }
 
-/* ---- 통계 카드 ---- */
-.stat-grid{
+/* ---- 통계 행 (카드 없이 구분선만) ---- */
+.stats-row{
   display:grid;
   grid-template-columns:1fr 1fr;
-  gap:13px;
+  border-bottom:var(--line);
 }
-.stat-card{
+.stat{
   position:relative;
-  background:var(--pure-white);
-  border:var(--line);
-  border-radius:18px;
-  padding:15px 16px 14px;
-  min-height:112px;
-  overflow:hidden;
+  min-height:96px;
+  padding:14px 16px 16px;
 }
-.stat-card.green{ background:var(--green-card); }
+.stat:first-child{ padding-left:0; }
+.stat:last-child{ padding-right:0; border-left:var(--line); }
 .stat-label{
   margin:0;
   font-size:13.5px; font-weight:500;
-  color:var(--ink);
+  color:var(--muted);
 }
 .stat-value{
   margin:8px 0 0;
-  font-size:33px; font-weight:800;
+  font-size:32px; font-weight:800;
   line-height:1;
   letter-spacing:-.02em;
   color:var(--ink);
 }
 .stat-value span{
-  font-size:16px; font-weight:600;
+  font-size:15px; font-weight:600;
   margin-left:3px;
   letter-spacing:0;
 }
 .stat-char{
   position:absolute;
-  right:12px; bottom:10px;
-  height:auto;
+  right:14px; bottom:10px;
+  width:48px; height:auto;
   pointer-events:none;
 }
-.stat-char.pink{ width:54px; }
-.stat-char.green{ width:58px; }
+.stat:last-child .stat-char{ width:52px; right:0; }
 
-/* ---- 과제 카드 ---- */
-.task-card{
-  display:flex; align-items:center; gap:14px;
-  background:var(--pure-white);
-  border:var(--line);
-  border-radius:18px;
-  padding:12px 16px;
+/* ---- 리스트 (구분선 플랫) ---- */
+.list{ display:block; }
+.list-row{
+  display:flex; align-items:center; gap:12px;
+  width:100%;
+  padding:15px 0;
+  border-bottom:var(--line);
+  text-align:left;
 }
-.task-icon{
-  flex:0 0 auto;
-  width:52px; height:52px;
-  background:var(--icon-bg);
-  border:var(--line);
-  border-radius:15px;
-  display:flex; align-items:center; justify-content:center;
-  overflow:hidden;
-}
-.task-icon img{ width:auto; height:40px; }
-.task-title{
-  flex:1 1 auto;
+.list-row.between{ justify-content:space-between; }
+.row-main{ flex:1 1 auto; min-width:0; }
+.row-title{
   margin:0;
   font-size:16px; font-weight:600;
   letter-spacing:-.01em;
   color:var(--ink);
 }
-.task-badge{
+.row-sub{
+  margin:4px 0 0;
+  font-size:13px; font-weight:400;
+  color:var(--muted);
+}
+.badge{
   flex:0 0 auto;
   background:var(--badge-pink);
   border-radius:999px;
@@ -503,6 +501,76 @@ img{ display:block; }
   font-size:12.5px; font-weight:600;
   color:var(--ink);
   white-space:nowrap;
+}
+
+/* ---- 성적: 그래프 빈 골격 ---- */
+.chart{
+  display:block;
+  width:100%;
+  height:auto;
+  margin-top:14px;
+}
+.chart-tick{
+  font-family:var(--font-ui);
+  font-size:11px;
+  font-weight:500;
+  fill:var(--muted);
+}
+.chart-caption{
+  margin:6px 0 0;
+  font-size:13px;
+  color:var(--muted);
+}
+.metric-list{ margin-top:18px; }
+.metric-key{ font-size:15px; font-weight:600; color:var(--ink); }
+.metric-val{ font-size:16px; font-weight:600; color:var(--muted); }
+
+/* ---- 내 정보 ---- */
+.profile-head{
+  display:flex; align-items:center; gap:16px;
+  padding:4px 0 18px;
+}
+.profile-head img{ width:64px; height:64px; object-fit:contain; }
+.profile-name{
+  margin:0;
+  font-size:19px; font-weight:700;
+  color:var(--ink);
+}
+.profile-sub{
+  margin:3px 0 0;
+  font-size:13px;
+  color:var(--muted);
+}
+.info-key{ font-size:15px; font-weight:500; color:var(--ink); }
+.info-val{ font-size:15px; font-weight:700; color:var(--ink); }
+.logout{
+  font-size:15px; font-weight:700;
+  color:var(--ink);
+}
+.logout:active{ opacity:.6; }
+
+/* 토글 스위치 */
+.switch{
+  position:relative;
+  flex:0 0 auto;
+  width:46px; height:26px;
+  border:2px solid var(--ink);
+  border-radius:999px;
+  background:var(--cream);
+  transition:background .18s;
+}
+.switch::after{
+  content:"";
+  position:absolute; top:2px; left:2px;
+  width:18px; height:18px;
+  border-radius:50%;
+  background:var(--ink);
+  transition:transform .18s, background .18s;
+}
+.switch[aria-checked="true"]{ background:var(--ink); }
+.switch[aria-checked="true"]::after{
+  transform:translateX(20px);
+  background:var(--cream);
 }
 
 .home-tail{ height:110px; }
