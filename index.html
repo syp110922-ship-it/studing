@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FAF9D7">
+<meta http-equiv="Cache-Control" content="no-store">
 <title>STUDING</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 
@@ -192,15 +193,13 @@
           <p class="hero-greet" id="hero-greet">친구님, 반가워요!</p>
           <h1 class="hero-title">오늘도 하나씩,<br>함께 풀어봐요!</h1>
         </div>
-        <img class="hero-char" src="assets/characters/orange.png" alt="" width="110" height="110">
+        <img class="hero-char" src="assets/characters/orange.png" alt="" width="112" height="112">
       </section>
 
-      <!-- QR 제출 (카드 대신 전면 컬러 밴드) -->
+      <!-- QR 제출 (전면 컬러 밴드) -->
       <section class="cta-band">
-        <img class="cta-char" src="assets/characters/yellow.png" alt="" width="66" height="66">
-        <p class="cta-eyebrow">LET'S STUDY!</p>
-        <h2 class="cta-title">다 풀었다면 제출해요!</h2>
-        <p class="cta-desc">종이 문항지의 QR코드를 스캔해 주세요.</p>
+        <img class="cta-char" src="assets/characters/yellow.png" alt="" width="60" height="60">
+        <h2 class="cta-title">다 풀었다면<br>제출해요!</h2>
         <button class="cta-btn" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M4 8.5 V5.5 A1.5 1.5 0 0 1 5.5 4 H8.5" stroke-linecap="round"/>
@@ -217,33 +216,24 @@
         <button class="cta-link" type="button">학습번호 직접 입력 <span class="chev">›</span></button>
       </section>
 
-      <!-- 나의 학습 -->
+      <!-- 나의 학습 (탭으로 이동하는 지표 행) -->
       <section class="block">
         <div class="section-head">
           <h3>나의 학습</h3>
-          <button class="section-link" type="button" data-goto="grades">성적 보기 <span class="chev">›</span></button>
+          <button class="section-link" type="button" data-goto="grades">성적 <span class="chev">›</span></button>
         </div>
         <div class="stats-row">
-          <div class="stat">
+          <button class="stat" type="button" data-goto="assignments">
             <p class="stat-label">제출할 과제</p>
             <p class="stat-value" id="stat-pending">2<span>개</span></p>
             <img class="stat-char" src="assets/characters/pink.png" alt="" width="52" height="49">
-          </div>
-          <div class="stat">
+          </button>
+          <button class="stat" type="button" data-goto="grades">
             <p class="stat-label">평균 점수</p>
             <p class="stat-value">87<span>점</span></p>
             <img class="stat-char" src="assets/characters/green.png" alt="" width="56" height="54">
-          </div>
+          </button>
         </div>
-      </section>
-
-      <!-- 제출할 과제 -->
-      <section class="block">
-        <div class="section-head">
-          <h3>제출할 과제</h3>
-          <button class="section-link" type="button" data-goto="assignments">전체 보기 <span class="chev">›</span></button>
-        </div>
-        <div class="list" id="home-task-list"></div>
       </section>
     </div>
 
@@ -284,7 +274,6 @@
         <text class="chart-tick" x="34" y="90" text-anchor="end">50</text>
         <text class="chart-tick" x="34" y="160" text-anchor="end">0</text>
       </svg>
-      <p class="chart-caption">채점이 완료되면 점수 추이가 표시됩니다.</p>
 
       <div class="list metric-list">
         <div class="list-row between">
@@ -305,10 +294,7 @@
 
       <div class="profile-head">
         <img src="assets/characters/yellow.png" alt="" width="64" height="64">
-        <div>
-          <p class="profile-name" id="profile-name">—</p>
-          <p class="profile-sub">STUDING 계정</p>
-        </div>
+        <p class="profile-name" id="profile-name">—</p>
       </div>
 
       <div class="list">
@@ -370,6 +356,6 @@
   </nav>
 </section>
 
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
