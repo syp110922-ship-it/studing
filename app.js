@@ -1,9 +1,22 @@
-/* STUDING — 화면 전환 · 로그인 · 4탭 렌더링 */
+/* STUDING — 화면 전환 · 로그인(멘토/멘티) · 4탭 · 진도 저장
+ * ---------------------------------------------------------------
+ * 저장 구조 (안정성 우선, 관심사 분리):
+ *   · 기기(localStorage) : 오직 로그인 세션 정보 → 자동 로그인
+ *   · 서버(Supabase REST) : 계정/권한(멘토·멘티 id) + 사용자별 진도
+ *   · 로그아웃            : 기기 세션 삭제(서버 계정·진도는 유지)
+ */
 (function () {
   'use strict';
 
+  /* ================= 설정 ================= */
+  var SERVER = {
+    url: 'https://ygsyljbitjnrjcamkobw.supabase.co',
+    key: 'sb_publishable_aRFDFtxTmaiSo5Ire1cuBg_RhoCAGE0'
+  };
+  var SESSION_KEY = 'studing_session_v1';
+
   /* ---------------- 상태 ---------------- */
-  var state = { name: '', birth: '' };
+  var state = { id: '', name: '', birth: '', role: '' };
 
   var screens = {
     splash: document.getElementById('screen-splash'),
@@ -25,17 +38,116 @@
     if (el) el.textContent = text;
   }
 
-  /* ---------------- 스플래시 ---------------- */
+  function escapeHTML(s) {
+    var d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  /* ================= 기기 세션 (자동 로그인) =================
+     로컬에 남기는 정보는 오직 로그인용 세션 JSON뿐 */
+  function getSession() {
+    try {
+      var s = JSON.parse(localStorage.getItem(SESSION_KEY));
+      return (s && s.id && s.name && s.role) ? s : null;
+    } catch (e) { return null; }
+  }
+  function setSession() {
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify({
+        id: state.id, name: state.name, birth: state.birth,
+        role: state.role, saved_at: Date.now()
+      }));
+    } catch (e) { /* 저장 불가 시 다음 로그인에 재시도 */ }
+  }
+  function clearSession() {
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  }
+
+  /* ================= 서버 API (Supabase REST) =================
+     계정(권한 부여 확인용 고유 id) · 사용자별 진도 저장 */
+  function rest(path, opts) {
+    opts = opts || {};
+    var headers = {
+      'apikey': SERVER.key,
+      'Authorization': 'Bearer ' + SERVER.key,
+      'Content-Type': 'application/json'
+    };
+    if (opts.headers) {
+      Object.keys(opts.headers).forEach(function (k) { headers[k] = opts.headers[k]; });
+    }
+    return fetch(SERVER.url + '/rest/v1/' + path, {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+    }).then(function (res) {
+      if (!res.ok) {
+        var err = new Error('HTTP ' + res.status);
+        err.status = res.status;
+        return res.text().then(function () { throw err; });
+      }
+      if (res.status === 204) return null;
+      return res.json();
+    });
+  }
+
+  var ServerAPI = {
+    /* 로그인: 이름+생일 계정 조회 (활성 계정만) */
+    findAccount: function (name, birth) {
+      return rest('accounts?select=id,name,birth,role' +
+        '&name=eq.' + encodeURIComponent(name) +
+        '&birth=eq.' + encodeURIComponent(birth) +
+        '&active=eq.true');
+    },
+    /* 관리자(멘토): 멘티 등록 */
+    addMentee: function (name, birth, mentorId) {
+      return rest('accounts', {
+        method: 'POST',
+        headers: { 'Prefer': 'return=representation' },
+        body: { name: name, birth: birth, role: 'mentee', created_by: mentorId }
+      });
+    },
+    /* 관리자(멘토): 멘티 비활성화(삭제) */
+    removeMentee: function (id) {
+      return rest('accounts?id=eq.' + id, {
+        method: 'PATCH',
+        body: { active: false }
+      });
+    },
+    listMentees: function () {
+      return rest('accounts?select=id,name,birth' +
+        '&role=eq.mentee&active=eq.true&order=name.asc');
+    },
+    /* 사용자별 진도 */
+    getProgress: function (accountId) {
+      return rest('progress?select=data&account_id=eq.' + accountId);
+    },
+    putProgress: function (accountId, data) {
+      return rest('progress', {
+        method: 'POST',
+        headers: { 'Prefer': 'resolution=merge-duplicates' },
+        body: { account_id: accountId, data: data }
+      });
+    }
+  };
+
+  /* ================= 스플래시 ================= */
+  function leaveSplash() {
+    var session = getSession();
+    if (session) restoreSession(session);
+    else show('login');
+  }
+
   var splashTimer = null;
   if (!window.__HOLD_SPLASH) {
-    splashTimer = setTimeout(function () { show('login'); }, 2200);
+    splashTimer = setTimeout(leaveSplash, 2200);
   }
   screens.splash.addEventListener('click', function () {
     clearTimeout(splashTimer);
-    show('login');
+    leaveSplash();
   });
 
-  /* ---------------- 로그인 ---------------- */
+  /* ================= 로그인 ================= */
   var form = document.getElementById('login-form');
   var nameInput = document.getElementById('name-input');
   var birthInput = document.getElementById('birth-input');
@@ -51,28 +163,51 @@
     form.classList.add('shake');
   }
 
+  function setBusy(busy) {
+    var btn = form.querySelector('.submit-btn');
+    if (btn) btn.disabled = busy;
+  }
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var name = (nameInput.value || '').trim();
     var birth = (birthInput.value || '').replace(/\D/g, '');
 
     if (Array.from(name).length !== 2) {
-      fail('학습번호는 2글자로 입력해주세요.');
+      fail('이름은 2글자로 입력해주세요.');
       nameInput.focus();
       return;
     }
-    if (birth.length < 4 || birth.length > 8) {
-      fail('생년월일은 숫자 4~8자리로 입력해주세요.');
+    if (birth.length !== 4) {
+      fail('생일은 숫자 4자리로 입력해주세요.');
       birthInput.focus();
       return;
     }
 
-    state.name = name;
-    state.birth = birth;
-    applyUser();
-    renderAssignments();
-    showTab('home');
-    show('home');
+    setBusy(true);
+    ServerAPI.findAccount(name, birth)
+      .then(function (rows) {
+        setBusy(false);
+        if (!rows || !rows.length) {
+          fail('등록되지 않은 계정이에요. 관리자에게 등록을 요청해주세요.');
+          return;
+        }
+        var acc = rows[0];
+        state.id = acc.id;
+        state.name = acc.name;
+        state.birth = acc.birth;
+        state.role = acc.role;
+        setSession(); /* 기기에 로그인 세션 저장 → 다음부터 자동 로그인 */
+        applyUser();
+        applyRoleUI();
+        loadProgress(function () { renderAssignments(); });
+        showTab('home');
+        show('home');
+      })
+      .catch(function () {
+        setBusy(false);
+        fail('서버에 연결할 수 없어요. 인터넷을 확인한 뒤 다시 시도해주세요.');
+      });
   });
 
   [nameInput, birthInput].forEach(function (el) {
@@ -84,16 +219,29 @@
     });
   });
 
-  /* 이름 2글자 제한 / 생일은 숫자만 */
+  /* 이름 2글자 제한 / 생일은 숫자 4자리(출생년도 제외) */
   nameInput.addEventListener('input', function () {
     var chars = Array.from(nameInput.value);
     if (chars.length > 2) nameInput.value = chars.slice(0, 2).join('');
   });
   birthInput.addEventListener('input', function () {
-    birthInput.value = birthInput.value.replace(/\D/g, '').slice(0, 8);
+    birthInput.value = birthInput.value.replace(/\D/g, '').slice(0, 4);
   });
 
-  /* ---------------- 사용자 정보 반영 ---------------- */
+  /* ================= 자동 로그인 복원 ================= */
+  function restoreSession(session) {
+    state.id = session.id;
+    state.name = session.name;
+    state.birth = session.birth;
+    state.role = session.role;
+    applyUser();
+    applyRoleUI();
+    loadProgress(function () { renderAssignments(); });
+    showTab('home');
+    show('home');
+  }
+
+  /* ================= 사용자 정보 반영 ================= */
   function formatBirth(b) {
     if (/^\d{4}$/.test(b)) return b.slice(0, 2) + '월 ' + b.slice(2) + '일';
     return b;
@@ -106,19 +254,159 @@
     setText('info-birth', formatBirth(state.birth));
   }
 
-  /* ---------------- 과제 데이터 (추후 DB/채점 알고리즘 연동 지점) ---------------- */
+  /* ================= 권한 UI (멘토/멘티) ================= */
+  var adminBlock = document.getElementById('admin-block');
+  var roleBadge = document.getElementById('role-badge');
+  var menteeList = document.getElementById('mentee-list');
+
+  function clearMenteeList() {
+    if (menteeList) menteeList.innerHTML = '';
+  }
+
+  function applyRoleUI() {
+    var isMentor = state.role === 'mentor';
+    if (roleBadge) {
+      roleBadge.hidden = false;
+      roleBadge.textContent = isMentor ? '멘토' : '멘티';
+    }
+    if (adminBlock) {
+      adminBlock.hidden = !isMentor;
+      if (isMentor) loadMentees();
+      else clearMenteeList();
+    }
+  }
+
+  /* ================= 진도 (서버 저장) ================= */
+  var notifSwitch = document.getElementById('notif-switch');
+
+  function currentProgressData() {
+    return {
+      assignments: assignments,
+      notify: notifSwitch ? notifSwitch.getAttribute('aria-checked') === 'true' : true
+    };
+  }
+
+  function loadProgress(done) {
+    if (!state.id) { if (done) done(); return; }
+    ServerAPI.getProgress(state.id)
+      .then(function (rows) {
+        var data = rows && rows[0] && rows[0].data;
+        if (data && data.assignments && data.assignments.length) {
+          assignments = data.assignments;
+        }
+        if (data && typeof data.notify === 'boolean' && notifSwitch) {
+          notifSwitch.setAttribute('aria-checked', data.notify ? 'true' : 'false');
+        }
+        if (!data) {
+          /* 최초 방문: 기본 자료(로컬 index의 기록)를 서버에 저장 */
+          return ServerAPI.putProgress(state.id, currentProgressData());
+        }
+      })
+      .catch(function () { /* 서버 불가 시 기본 자료로 진행 (안정성) */ })
+      .then(function () { if (done) done(); });
+  }
+
+  function saveProgress() {
+    if (!state.id) return;
+    ServerAPI.putProgress(state.id, currentProgressData())
+      .catch(function () { /* 실패해도 UI는 계속 동작, 다음 변경 시 재시도 */ });
+  }
+
+  /* ================= 관리자 기능: 멘티 등록/삭제 ================= */
+  var menteeForm = document.getElementById('mentee-form');
+  var menteeName = document.getElementById('mentee-name');
+  var menteeBirth = document.getElementById('mentee-birth');
+  var adminMsg = document.getElementById('admin-msg');
+
+  function setAdminMsg(text, kind) {
+    if (!adminMsg) return;
+    adminMsg.textContent = text || '';
+    adminMsg.classList.remove('error', 'ok');
+    if (kind) adminMsg.classList.add(kind);
+  }
+
+  function renderMenteeList(rows) {
+    if (!menteeList) return;
+    if (!rows) {
+      menteeList.innerHTML = '<li class="mentee-empty">서버에 연결할 수 없어요.</li>';
+      return;
+    }
+    if (!rows.length) {
+      menteeList.innerHTML = '<li class="mentee-empty">등록된 멘티가 없어요.</li>';
+      return;
+    }
+    menteeList.innerHTML = rows.map(function (m) {
+      return '<li class="mentee-row" data-id="' + m.id + '">' +
+        '<span class="mentee-info">' +
+          '<span class="mentee-name">' + escapeHTML(m.name) + '</span>' +
+          '<span class="mentee-birth">' + escapeHTML(formatBirth(m.birth)) + '</span>' +
+        '</span>' +
+        '<button class="mentee-del" type="button" data-del="' + m.id + '" aria-label="삭제">삭제</button>' +
+      '</li>';
+    }).join('');
+  }
+
+  function loadMentees() {
+    ServerAPI.listMentees()
+      .then(renderMenteeList)
+      .catch(function () { renderMenteeList(null); });
+  }
+
+  if (menteeForm) {
+    menteeForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = (menteeName.value || '').trim();
+      var birth = (menteeBirth.value || '').replace(/\D/g, '');
+
+      if (Array.from(name).length !== 2 || birth.length !== 4) {
+        setAdminMsg('이름 2글자, 생일 숫자 4자리로 입력해주세요.', 'error');
+        return;
+      }
+      setAdminMsg('등록 중…');
+      ServerAPI.addMentee(name, birth, state.id)
+        .then(function () {
+          setAdminMsg('멘티로 등록했어요!', 'ok');
+          menteeName.value = '';
+          menteeBirth.value = '';
+          loadMentees();
+        })
+        .catch(function (err) {
+          if (err && err.status === 409) setAdminMsg('이미 등록된 계정이에요.', 'error');
+          else setAdminMsg('서버에 연결할 수 없어요.', 'error');
+        });
+    });
+
+    menteeName.addEventListener('input', function () {
+      var chars = Array.from(menteeName.value);
+      if (chars.length > 2) menteeName.value = chars.slice(0, 2).join('');
+    });
+    menteeBirth.addEventListener('input', function () {
+      menteeBirth.value = menteeBirth.value.replace(/\D/g, '').slice(0, 4);
+    });
+  }
+
+  if (menteeList) {
+    menteeList.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('[data-del]') : null;
+      if (!btn) return;
+      var id = btn.getAttribute('data-del');
+      btn.disabled = true;
+      ServerAPI.removeMentee(id)
+        .then(function () { setAdminMsg('삭제했어요.'); loadMentees(); })
+        .catch(function () {
+          btn.disabled = false;
+          setAdminMsg('서버에 연결할 수 없어요.', 'error');
+        });
+    });
+  }
+
+  /* ================= 과제 데이터 (추후 채점 알고리즘 연동 지점) ================= */
   var assignments = [
     { id: 'a1', title: '사각형의 성질 TEST 03', due: '12월 9일',  status: '미제출',    dueToday: true },
     { id: 'a2', title: '방정식의 풀이 TEST 02', due: '12월 13일', status: '미제출' },
     { id: 'a3', title: '함수의 그래프 TEST 01', due: '12월 2일',  status: '제출 완료' },
     { id: 'a4', title: '데이터의 분석 TEST 04', due: '11월 28일', status: '채점 전' }
   ];
-
-  function escapeHTML(s) {
-    var d = document.createElement('div');
-    d.textContent = s;
-    return d.innerHTML;
-  }
 
   function rowHTML(a) {
     var badge = a.dueToday ? '<span class="badge">오늘 마감</span>' : '';
@@ -150,7 +438,7 @@
     if (stat) stat.innerHTML = pending.length + '<span>개</span>';
   }
 
-  /* ---------------- 탭 전환 ---------------- */
+  /* ================= 탭 전환 ================= */
   var panels = {
     home: 'panel-home',
     assignments: 'panel-assignments',
@@ -181,33 +469,64 @@
     });
   });
 
-  /* ---------------- 내 정보: 알림 스위치 ---------------- */
-  var notifSwitch = document.getElementById('notif-switch');
+  /* ================= 내 정보: 알림 스위치 (진도 저장) ================= */
   if (notifSwitch) {
     notifSwitch.addEventListener('click', function () {
       var on = notifSwitch.getAttribute('aria-checked') === 'true';
       notifSwitch.setAttribute('aria-checked', on ? 'false' : 'true');
+      saveProgress();
     });
   }
 
-  /* ---------------- 로그아웃 ---------------- */
+  /* ================= 로그아웃 (확인 모달 → 기기 세션 삭제) ================= */
   var logoutBtn = document.getElementById('logout-btn');
-  if (logoutBtn) {
-    logoutBtn.addEventListener('click', function () {
-      state.name = '';
-      state.birth = '';
-      nameInput.value = '';
-      birthInput.value = '';
-      if (help) {
-        help.classList.remove('error');
-        help.innerHTML = helpHTML;
-      }
-      showTab('home');
-      show('login');
-    });
+  var logoutModal = document.getElementById('logout-modal');
+  var logoutCancel = document.getElementById('logout-cancel');
+  var logoutConfirm = document.getElementById('logout-confirm');
+
+  function closeLogoutModal() {
+    if (logoutModal) logoutModal.hidden = true;
   }
 
-  /* ---------------- 초기화 ---------------- */
-  renderAssignments();
-  showTab('home');
+  if (logoutBtn && logoutModal) {
+    logoutBtn.addEventListener('click', function () {
+      logoutModal.hidden = false; /* "정말로 로그아웃 할건가요?" */
+    });
+    if (logoutCancel) logoutCancel.addEventListener('click', closeLogoutModal);
+    logoutModal.addEventListener('click', function (e) {
+      if (e.target === logoutModal) closeLogoutModal(); /* 오버레이 클릭 = 취소 */
+    });
+    if (logoutConfirm) {
+      logoutConfirm.addEventListener('click', function () {
+        clearSession(); /* 기기에 저장된 로그인 정보 삭제 (서버 계정·진도는 유지) */
+        state.id = '';
+        state.name = '';
+        state.birth = '';
+        state.role = '';
+        nameInput.value = '';
+        birthInput.value = '';
+        if (help) {
+          help.classList.remove('error');
+          help.innerHTML = helpHTML;
+        }
+        if (roleBadge) { roleBadge.hidden = true; roleBadge.textContent = ''; }
+        if (adminBlock) adminBlock.hidden = true;
+        clearMenteeList();
+        if (adminMsg) setAdminMsg('');
+        if (notifSwitch) notifSwitch.setAttribute('aria-checked', 'true');
+        closeLogoutModal();
+        showTab('home');
+        show('login');
+      });
+    }
+  }
+
+  /* ================= 초기화 ================= */
+  var bootSession = getSession();
+  if (bootSession) {
+    restoreSession(bootSession); /* 자동 로그인: 세션 정보로 바로 진입 */
+  } else {
+    renderAssignments();
+    showTab('home');
+  }
 })();

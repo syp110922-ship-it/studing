@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 
@@ -121,24 +121,28 @@
 <section id="screen-login" class="screen" aria-label="로그인 화면">
   <div class="login-wrap">
 
-    <div class="login-brand" aria-hidden="true">Studing</div>
+    <div class="login-brand" aria-hidden="true">
+      <img class="login-brand-img" src="assets/logo.png" alt="Studing">
+    </div>
 
     <div class="login-intro">
       <h1>어서오세요!</h1>
       <img class="login-char" src="assets/characters/pink.png" alt="" width="64" height="64">
     </div>
 
+    <p class="login-hint">이름 2글자와 출생년도를 제외한 생일을 입력해주세요</p>
+
     <form class="login-form" id="login-form" novalidate>
       <div class="field">
-        <label class="field-label" for="name-input">학습번호</label>
+        <label class="field-label" for="name-input">이름</label>
         <input class="field-input" id="name-input" type="text" inputmode="text"
-               autocomplete="off" spellcheck="false" aria-label="학습번호">
+               autocomplete="off" spellcheck="false" aria-label="이름" maxlength="2">
       </div>
 
       <div class="field">
-        <label class="field-label" for="birth-input">생년월일</label>
+        <label class="field-label" for="birth-input">생일</label>
         <input class="field-input" id="birth-input" type="text" inputmode="numeric"
-               autocomplete="off" aria-label="생년월일">
+               autocomplete="off" aria-label="생일" maxlength="4">
       </div>
 
       <button class="submit-btn" type="submit" aria-label="로그인">
@@ -160,7 +164,7 @@
 
     <!-- 공통 헤더 -->
     <header class="home-header">
-      <div class="home-logo">Studing</div>
+      <div class="home-logo"><img src="assets/logo.png" alt="Studing"></div>
       <div class="header-actions">
         <button class="bell-btn" type="button" aria-label="알림">
           <svg viewBox="0 0 24 24" fill="none" stroke="#3D3D3D" stroke-width="1.9" aria-hidden="true">
@@ -282,7 +286,10 @@
 
       <div class="profile-head">
         <img src="assets/characters/yellow.png" alt="" width="64" height="64">
-        <p class="profile-name" id="profile-name">—</p>
+        <div class="profile-id">
+          <p class="profile-name" id="profile-name">—</p>
+          <span class="role-badge" id="role-badge" hidden></span>
+        </div>
       </div>
 
       <div class="list">
@@ -299,6 +306,26 @@
         </div>
         <button class="list-row between logout" id="logout-btn" type="button">로그아웃</button>
       </div>
+
+      <!-- 관리자 기능 (멘토 전용) -->
+      <section class="block admin-block" id="admin-block" hidden>
+        <div class="section-head">
+          <h3>관리자 기능</h3>
+        </div>
+
+        <form class="admin-form" id="mentee-form" novalidate>
+          <div class="admin-fields">
+            <input class="admin-input" id="mentee-name" type="text" inputmode="text"
+                   placeholder="이름" maxlength="2" autocomplete="off" aria-label="멘티 이름">
+            <input class="admin-input" id="mentee-birth" type="text" inputmode="numeric"
+                   placeholder="생일 (MMDD)" maxlength="4" autocomplete="off" aria-label="멘티 생일">
+            <button class="admin-add" type="submit">등록</button>
+          </div>
+          <p class="admin-msg" id="admin-msg" role="alert"></p>
+        </form>
+
+        <ul class="mentee-list" id="mentee-list"></ul>
+      </section>
     </div>
 
     <div class="home-tail" aria-hidden="true"></div>
@@ -344,6 +371,17 @@
   </nav>
 </section>
 
-<script src="app.js?v=4"></script>
+<!-- 로그아웃 확인 모달 -->
+<div class="modal-overlay" id="logout-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="logout-modal-text">
+    <p class="modal-text" id="logout-modal-text">정말로 로그아웃 할건가요?</p>
+    <div class="modal-actions">
+      <button class="modal-btn cancel" id="logout-cancel" type="button">취소</button>
+      <button class="modal-btn confirm" id="logout-confirm" type="button">로그아웃</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js?v=5"></script>
 </body>
 </html>

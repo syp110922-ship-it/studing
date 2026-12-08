@@ -154,24 +154,21 @@ img{ display:block; }
   padding:calc(54px + env(safe-area-inset-top, 0px)) 30px calc(46px + env(safe-area-inset-bottom, 0px));
 }
 
-/* 워드마크 */
+/* 워드마크 (로고 이미지) */
 .login-brand{
   align-self:flex-start;
-  font-family:var(--font-display);
-  font-weight:700;
-  font-size:27px;
-  line-height:1;
-  letter-spacing:.01em;
-  color:var(--ink);
-  transform:rotate(-4deg);
-  transform-origin:left center;
   padding-top:4px;
+}
+.login-brand-img{
+  height:52px;
+  width:auto;
+  display:block;
 }
 
 /* 인사 + 캐릭터 */
 .login-intro{
   position:relative;
-  margin-top:76px;
+  margin-top:56px;
   display:flex;
   align-items:center;
   gap:16px;
@@ -191,8 +188,18 @@ img{ display:block; }
   pointer-events:none;
 }
 
+/* 입력 안내 (작은 글씨) */
+.login-hint{
+  margin:14px 0 0;
+  font-size:14px;
+  font-weight:500;
+  line-height:1.5;
+  color:var(--muted);
+  letter-spacing:-.01em;
+}
+
 /* 입력 폼 */
-.login-form{ margin-top:46px; }
+.login-form{ margin-top:34px; }
 .field + .field{ margin-top:22px; }
 .field-label{
   display:block;
@@ -236,6 +243,7 @@ img{ display:block; }
 .submit-btn svg{ width:27px; height:27px; display:block; }
 .submit-btn:hover{ background:#4A4A4A; }
 .submit-btn:active{ transform:scale(.98); background:#313131; }
+.submit-btn:disabled{ opacity:.55; cursor:default; transform:none; }
 
 /* 오류 안내 (입력 시에만 표시) */
 .login-help{
@@ -290,15 +298,10 @@ img{ display:block; }
   justify-content:space-between;
   padding-top:calc(18px + env(safe-area-inset-top, 0px));
 }
-.home-logo{
-  font-family:var(--font-display);
-  font-weight:700;
-  font-size:31px;
-  line-height:1;
-  color:var(--ink);
-  transform:rotate(-4deg);
-  transform-origin:left center;
-  padding-top:4px;
+.home-logo img{
+  display:block;
+  height:48px;
+  width:auto;
 }
 
 .bell-btn{
@@ -529,10 +532,25 @@ img{ display:block; }
   padding:6px 0 24px;
 }
 .profile-head img{ width:66px; height:66px; object-fit:contain; }
+.profile-id{
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
 .profile-name{
   margin:0;
   font-size:22px; font-weight:800;
   color:var(--ink);
+}
+.role-badge{
+  flex:0 0 auto;
+  background:var(--nav-active);
+  border:1.5px solid var(--ink);
+  border-radius:999px;
+  padding:3px 11px;
+  font-size:12.5px; font-weight:700;
+  color:var(--ink);
+  letter-spacing:-.01em;
 }
 .info-key{ font-size:16px; font-weight:600; color:var(--muted); }
 .info-val{ font-size:16px; font-weight:800; color:var(--ink); }
@@ -541,6 +559,158 @@ img{ display:block; }
   color:var(--ink);
 }
 .logout:active{ opacity:.6; }
+
+/* ---- 관리자 기능 (멘토 전용) ---- */
+.admin-block{ margin-top:34px; }
+.admin-form{ margin-top:14px; }
+.admin-fields{
+  display:flex;
+  gap:8px;
+}
+.admin-input{
+  flex:1 1 0;
+  min-width:0;
+  height:44px;
+  border:2px solid rgba(61,61,61,.22);
+  border-radius:999px;
+  background:var(--pure-white);
+  padding:0 16px;
+  font-size:14.5px;
+  font-weight:600;
+  color:var(--ink);
+  outline:none;
+  transition:border-color .16s, box-shadow .16s;
+}
+.admin-input::placeholder{ color:#A8A79E; font-weight:500; }
+.admin-input:focus{
+  border-color:var(--ink);
+  box-shadow:0 0 0 3px rgba(236,211,82,.38);
+}
+.admin-add{
+  flex:0 0 auto;
+  height:44px;
+  padding:0 18px;
+  background:var(--ink);
+  color:var(--cream);
+  border-radius:999px;
+  font-size:14.5px;
+  font-weight:700;
+  transition:transform .12s, background .15s;
+}
+.admin-add:active{ transform:scale(.97); background:#313131; }
+.admin-msg{
+  margin:10px 2px 0;
+  min-height:20px;
+  font-size:13.5px;
+  font-weight:600;
+  line-height:1.5;
+  color:var(--muted);
+}
+.admin-msg:empty{ visibility:hidden; }
+.admin-msg.error{ color:var(--error); }
+.admin-msg.ok{ color:#3E7A46; }
+
+.mentee-list{
+  list-style:none;
+  margin:6px 0 0;
+  padding:0;
+}
+.mentee-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:14px 2px;
+  border-bottom:var(--line);
+}
+.mentee-row:first-child{ border-top:var(--line); }
+.mentee-info{
+  display:flex;
+  align-items:baseline;
+  gap:10px;
+  min-width:0;
+}
+.mentee-name{ font-size:16px; font-weight:700; color:var(--ink); }
+.mentee-birth{ font-size:14px; font-weight:600; color:var(--muted); }
+.mentee-del{
+  flex:0 0 auto;
+  font-size:13.5px;
+  font-weight:700;
+  color:var(--error);
+  padding:6px 4px;
+}
+.mentee-del:active{ opacity:.6; }
+.mentee-empty{
+  padding:16px 2px;
+  font-size:14px;
+  font-weight:500;
+  color:var(--muted);
+  border-top:var(--line);
+  border-bottom:var(--line);
+}
+
+/* ---- 확인 모달 ---- */
+.modal-overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(61,61,61,.42);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:28px;
+  z-index:100;
+  animation:fade .16s ease both;
+}
+.modal-overlay[hidden]{ display:none; }
+.modal{
+  width:100%;
+  max-width:310px;
+  background:var(--pure-white);
+  border:2.5px solid var(--ink);
+  border-radius:20px;
+  padding:26px 22px 20px;
+  text-align:center;
+  animation:pop .2s ease both;
+}
+.modal-text{
+  margin:0;
+  font-size:17px;
+  font-weight:700;
+  line-height:1.5;
+  letter-spacing:-.01em;
+  color:var(--ink);
+}
+.modal-actions{
+  display:flex;
+  gap:10px;
+  margin-top:22px;
+}
+.modal-btn{
+  flex:1;
+  height:46px;
+  border-radius:999px;
+  font-size:15.5px;
+  font-weight:700;
+  transition:transform .12s, background .15s;
+}
+.modal-btn:active{ transform:scale(.97); }
+.modal-btn.cancel{
+  background:var(--cream);
+  border:2px solid var(--ink);
+  color:var(--ink);
+}
+.modal-btn.confirm{
+  background:var(--ink);
+  color:var(--cream);
+}
+@keyframes fade{
+  from{ opacity:0; }
+  to{ opacity:1; }
+}
+@keyframes pop{
+  from{ opacity:0; transform:scale(.94); }
+  to{ opacity:1; transform:scale(1); }
+}
 
 /* 토글 스위치 */
 .switch{
