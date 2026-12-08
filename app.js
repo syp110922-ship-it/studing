@@ -57,12 +57,12 @@
     var birth = (birthInput.value || '').replace(/\D/g, '');
 
     if (Array.from(name).length !== 2) {
-      fail('이름은 2글자로 입력해주세요.');
+      fail('학습번호는 2글자로 입력해주세요.');
       nameInput.focus();
       return;
     }
     if (birth.length < 4 || birth.length > 8) {
-      fail('생일은 숫자 4~8자리로 입력해주세요.');
+      fail('생년월일은 숫자 4~8자리로 입력해주세요.');
       birthInput.focus();
       return;
     }

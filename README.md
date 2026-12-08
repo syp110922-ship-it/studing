@@ -1,15 +1,20 @@
 # STUDING
 
-수학 학습 앱 화면 프로토타입 — splash / login / 홈(4탭) 정적 페이지.  
-**폰(390~430px) 기준**, 배경 `#FAF9D7` · 텍스트 `#3D3D3D`, **Pretendard**(한글) + **Baloo 2**(영문).  
-카드 최소화 → **구분선 플랫 레이아웃**, **하단 4탭**으로 화면 분리.
+수학 학습 앱 화면 프로토타입 — splash / login / 홈(4탭) 정적 페이지 + **도형 렌더링 엔진**.
+**폰(390~430px) 기준**, 배경 `#FAF9D7` · 텍스트 `#3D3D3D`.
+
+## 폰트
+
+- **한글: SUITE** (`sun-typeface/SUITE` v2.0.4, CDN + 로컬 woff2 폴백)
+- **영문: Fredoka** (`google/fonts` variable, CDN + 로컬 woff2 폴백)
+- `<head>`에 CDN 링크 + `styles.css` 내 로컬 `@font-face` 병행 → 오프라인/차단 환경에서도 동일 렌더
 
 ## 구조
 
 - `index.html` — 스플래시 → 로그인 → 홈(하단 탭 4개)
 - `styles.css` — 디자인 시스템(공통 색·타이포), 모바일 폰 기준
-- `app.js` — 탭 전환 / 로그인 이름 검증(2~4자, 영문·한글) / QR 제출 / 인사말·과제 데이터 렌더
-- `assets/fonts/` — Pretendard 300~800, Baloo 2 700·800 (로컬 woff2)
+- `app.js` — 탭 전환 / 로그인 검증(학습번호 2글자·생년월일 숫자) / QR 제출 / 인사말·과제 렌더
+- `assets/fonts/` — SUITE 300~800, Fredoka variable (로컬 woff2)
 - `assets/characters/` — 노랑이·분홍이·주황이·초록이·파랑이 (전 캐릭터 사용)
 - `assets/footer-logo.png` — 스플래시 하단 로고
 
@@ -17,17 +22,41 @@
 
 | # | 화면 | 비고 |
 |---|------|------|
-| 1 | 스플래시 | `image-1.png` 재현 (WELCOME / Studing + 5캐릭터 + 푸터 로고) |
-| 2 | 로그인 | `image-2.png` 재현 (학습번호 2~4자 · 생년월일 MMDD + ⊐ 버튼) |
-| 3 | 홈 | `gpt의 초안.jpg`의 문구·배치 재현 + 디자인 시스템 통일, **비필수 문구 제거** |
+| 1 | 스플래시 | `image-1.png` 재현 (WELCOME TO / STUDING + 손그림 + 푸터 로고) |
+| 2 | 로그인 | 미니멀 센터드 신규 디자인 — 텍스트는 원본 수준만 (어서오세요! · 학습번호 · 생년월일) |
+| 3 | 홈 | `gpt의 초안.jpg` 문구·배치 재현 + 디자인 시스템 통일, 비필수 문구 제거 |
 | 4 | 하단 탭 | 홈 / 과제 / 성적 / 내 정보 |
 
-## 탭 구성
+## 도형 렌더링 엔진 (GeomRender)
 
-- **홈** — 로고+종 아이콘, 인사(`{name}님, 반가워요!`), CTA 밴드(QR 제출), 지표 2개(탭 이동 버튼)
-- **과제** — 전체 과제 4건 플랫 리스트(마감·상태), 파랑이
-- **성적** — 점수 추이 그래프 **빈 골격만**(데이터 미연동, 대시 유지), 지표 `—`
-- **내 정보** — 이름(로그인 입력값+님), 생일(04월 12일), 알림 토글, 로그아웃
+설계서(`수학-도형-렌더링-엔진-아키텍처-및-기술-스택-설계서.md`)의 API 계약(§4)을 따르는
+**무상태 드롭인 렌더러** — 단일 파일을 넣기만 하면 어디서든 동작합니다.
+
+```html
+<script src="assets/geom-render.js"></script>
+<div data-geom='{"spec":{"entities":[...],"constraints":[...],"annotations":[...]},
+                 "output":{"theme":"korean_exam","width":320}}'></div>
+```
+
+```js
+const res = GeomRender.render(payload);
+// res.status    "success" | "error"
+// res.content   "<svg ...>" 문자열
+// res.metadata  { resolved_coordinates, overlap_score, warnings, render_ms }
+```
+
+- **제약 솔버**: length / angle / perpendicular / parallel / midpoint / collinear 등
+  (Levenberg–Marquardt lite — 삼각형 SSS·SAS 등을 좌표로 자동 해석)
+- **반박1 방어**: 삼각부등식 위배 등 불가능한 제약 → 부분 결과 + `warnings` (예: `"불가능한 기하 제약: 삼각부등식 위배 (3, 4, 10)"`)
+- **라벨 배치**: 앵커 기반16방향 후보 평가(거리·내부·겹침 비용) — `overlap_score` 메타데이터
+- **주석**: `label` / `length_label` / `angle_mark` / `right_angle` / `tick`(빗금)
+- **테마**: `korean_exam`(흑백 규격) · `textbook`(파스텔 면채움)
+- **함수**: `{"type":"function","expr":"x^2-2"}` 샘플링 + 점근선 분리, `axes` 좌표축
+- **시맨틱 보존**: 라벨에 `data-semantic-id` / `data-latex` 속성 유지
+- 데모: **`geom-demo.html`** (6종 예제 — 브라우저로 바로 열람)
+
+> PNG/PDF 래스터화는 설계서대로 서버 사이드 `resvg`/`CairoSVG` 파이프라인 영역입니다
+> (드롭인 빌드는 SVG 단일 포맷).
 
 ## 실행
 
@@ -35,7 +64,7 @@
 python3 -m http.server 8000   # http://localhost:8000
 ```
 
-정적 파일만 사용 — 빌드·백엔드 없음. (캐시 문제 시: `index.html?v=3` 캐시버스트로 즉시 반영)
+정적 파일만 사용 — 빌드·백엔드 없음. (캐시 문제 시 `?v=4` 캐시버스트로 즉시 반영)
 
 ## 디자인 토큰
 
@@ -44,4 +73,5 @@ cream      #FAF9D7   ink        #3D3D3D
 yellow     #ECD352   nav-active #F3E094
 pill-gray  #DBD9D8   badge-pink #FADCEC
 muted      #5E5E54   orange     #F18229
+error      #C7492F
 ```

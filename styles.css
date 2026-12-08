@@ -2,42 +2,46 @@
    STUDING — 디자인 시스템 (가독성 · 여백 우선)
    배경: 크림 / 텍스트·외곽선: #3D3D3D
    카드 최소화 → 구분선 플랫 레이아웃 / 폰(390~430px) 기준
+   폰트: 한글 SUITE · 영문 Fredoka (CDN + 로컬 폴백)
    ============================================================ */
 
+/* ---- SUITE (한글) — 로컬 폴백 ---- */
 @font-face{
-  font-family:'Baloo 2';
-  src:url('assets/fonts/baloo-2-latin-700-normal.woff2') format('woff2');
-  font-weight:700; font-style:normal; font-display:swap;
-}
-@font-face{
-  font-family:'Baloo 2';
-  src:url('assets/fonts/baloo-2-latin-800-normal.woff2') format('woff2');
-  font-weight:800; font-style:normal; font-display:swap;
-}
-@font-face{
-  font-family:'Pretendard';
-  src:url('assets/fonts/Pretendard-Light.woff2') format('woff2');
+  font-family:'SUITE';
+  src:url('assets/fonts/SUITE-Light.woff2') format('woff2');
   font-weight:300; font-style:normal; font-display:swap;
 }
 @font-face{
-  font-family:'Pretendard';
-  src:url('assets/fonts/Pretendard-Regular.woff2') format('woff2');
+  font-family:'SUITE';
+  src:url('assets/fonts/SUITE-Regular.woff2') format('woff2');
   font-weight:400; font-style:normal; font-display:swap;
 }
 @font-face{
-  font-family:'Pretendard';
-  src:url('assets/fonts/Pretendard-SemiBold.woff2') format('woff2');
+  font-family:'SUITE';
+  src:url('assets/fonts/SUITE-Medium.woff2') format('woff2');
+  font-weight:500; font-style:normal; font-display:swap;
+}
+@font-face{
+  font-family:'SUITE';
+  src:url('assets/fonts/SUITE-SemiBold.woff2') format('woff2');
   font-weight:600; font-style:normal; font-display:swap;
 }
 @font-face{
-  font-family:'Pretendard';
-  src:url('assets/fonts/Pretendard-Bold.woff2') format('woff2');
+  font-family:'SUITE';
+  src:url('assets/fonts/SUITE-Bold.woff2') format('woff2');
   font-weight:700; font-style:normal; font-display:swap;
 }
 @font-face{
-  font-family:'Pretendard';
-  src:url('assets/fonts/Pretendard-ExtraBold.woff2') format('woff2');
+  font-family:'SUITE';
+  src:url('assets/fonts/SUITE-ExtraBold.woff2') format('woff2');
   font-weight:800; font-style:normal; font-display:swap;
+}
+
+/* ---- Fredoka (영문/디스플레이) — 로컬 폴백 ---- */
+@font-face{
+  font-family:'Fredoka';
+  src:url('assets/fonts/Fredoka-var.woff2') format('woff2-variations');
+  font-weight:300 700; font-style:normal; font-display:swap;
 }
 
 :root{
@@ -52,9 +56,10 @@
   --muted:#5E5E54;          /* 보조 텍스트 (명도 대비 확보) */
   --nav-muted:#8E8E84;
   --orange:#F18229;
+  --error:#C7492F;          /* 입력 오류 */
   --line:1.5px solid var(--ink);
-  --font-display:'Baloo 2', system-ui, sans-serif;
-  --font-ui:'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display:'Fredoka', system-ui, sans-serif;
+  --font-ui:'SUITE', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 *,*::before,*::after{ box-sizing:border-box; }
@@ -103,7 +108,7 @@ img{ display:block; }
 .splash-welcome{
   margin:0 0 2px;
   font-family:var(--font-display);
-  font-weight:800;
+  font-weight:700;
   font-size:clamp(24px, 7.8vw, 34px);
   letter-spacing:.02em;
   line-height:1;
@@ -112,7 +117,7 @@ img{ display:block; }
 .splash-studing{
   margin:0;
   font-family:var(--font-display);
-  font-weight:800;
+  font-weight:700;
   font-size:clamp(66px, 22vw, 88px);
   line-height:.96;
   letter-spacing:-.005em;
@@ -137,103 +142,121 @@ img{ display:block; }
 .splash-footer img{ margin:0 auto; width:20px; height:auto; }
 
 /* ============================================================
-   2. LOGIN
+   2. LOGIN — 미니멀 센터드 레이아웃
    ============================================================ */
-#screen-login{ align-items:center; }
+#screen-login{ display:flex; }
 
-.login-head{
-  position:relative;
-  flex:0 0 auto;
+.login-wrap{
+  flex:1;
   width:100%;
-  text-align:center;
+  display:flex;
+  flex-direction:column;
+  padding:calc(54px + env(safe-area-inset-top, 0px)) 30px calc(46px + env(safe-area-inset-bottom, 0px));
 }
-.login-head h1{
+
+/* 워드마크 */
+.login-brand{
+  align-self:flex-start;
+  font-family:var(--font-display);
+  font-weight:700;
+  font-size:27px;
+  line-height:1;
+  letter-spacing:.01em;
+  color:var(--ink);
+  transform:rotate(-4deg);
+  transform-origin:left center;
+  padding-top:4px;
+}
+
+/* 인사 + 캐릭터 */
+.login-intro{
+  position:relative;
+  margin-top:76px;
+  display:flex;
+  align-items:center;
+  gap:16px;
+}
+.login-intro h1{
   margin:0;
-  font-size:clamp(29px, 8.4vw, 35px);
+  font-size:clamp(30px, 8.6vw, 36px);
   font-weight:800;
-  line-height:1.42;
-  letter-spacing:-.01em;
+  letter-spacing:-.02em;
+  line-height:1.2;
   color:var(--ink);
 }
 .login-char{
-  position:absolute;
-  left:6%;
-  top:100%;
-  transform:translateY(-50%);
-  width:clamp(52px, 15vw, 62px);
+  width:clamp(54px, 15vw, 64px);
   height:auto;
   animation:float 3.4s ease-in-out infinite;
   pointer-events:none;
 }
 
-.login-box{
-  position:relative;
-  flex:0 0 auto;
-  width:calc(100% - 42px);
-  background:var(--pure-white);
-  border:2.5px solid var(--ink);
-  padding:20px 24px 26px;
-}
-.login-label{
-  margin:0 0 14px;
-  font-size:27px;
-  font-weight:300;
-  letter-spacing:.01em;
-  line-height:1;
-  color:var(--ink);
-}
-.login-row{
-  display:flex;
-  align-items:center;
-  gap:14px;
-}
-.login-row + .login-row{ margin-top:15px; }
-.login-row .login-input{ margin-right:43px; }
-
-.login-ic{ flex:0 0 auto; width:33px; height:33px; }
-.login-ic svg{ width:100%; height:100%; display:block; }
-
-.login-input{
-  flex:1 1 auto;
-  min-width:0;
-  height:37px;
-  border:none;
-  border-radius:999px;
-  background:var(--pill-gray);
-  padding:0 18px;
+/* 입력 폼 */
+.login-form{ margin-top:46px; }
+.field + .field{ margin-top:22px; }
+.field-label{
+  display:block;
+  margin:0 0 10px 6px;
   font-size:15px;
-  font-weight:500;
+  font-weight:600;
+  letter-spacing:-.01em;
+  color:var(--muted);
+}
+.field-input{
+  width:100%;
+  height:56px;
+  border:2px solid rgba(61,61,61,.22);
+  border-radius:999px;
+  background:var(--pure-white);
+  padding:0 26px;
+  font-size:17px;
+  font-weight:600;
+  letter-spacing:-.01em;
   color:var(--ink);
   outline:none;
+  transition:border-color .16s, box-shadow .16s;
 }
-.login-input::placeholder{ color:#97968F; font-weight:400; }
-.login-input:focus{ box-shadow:0 0 0 2px rgba(61,61,61,.28); }
+.field-input::placeholder{ color:#A8A79E; font-weight:500; }
+.field-input:focus{
+  border-color:var(--ink);
+  box-shadow:0 0 0 4px rgba(236,211,82,.38);
+}
 
-.enter-btn{
-  position:absolute;
-  right:17px;
-  bottom:24px;
-  width:39px; height:41px;
-  border:2.2px solid var(--ink);
-  border-left:none;
+/* 제출 버튼 */
+.submit-btn{
+  margin-top:36px;
+  width:100%;
+  height:58px;
+  background:var(--ink);
+  color:var(--cream);
+  border-radius:999px;
   display:flex; align-items:center; justify-content:center;
-  background:var(--pure-white);
-  transition:background .15s;
+  transition:transform .12s, background .15s;
 }
-.enter-btn:hover{ background:var(--cream); }
-.enter-btn:active{ background:var(--nav-active); }
-.enter-btn svg{ width:24px; height:24px; display:block; }
+.submit-btn svg{ width:27px; height:27px; display:block; }
+.submit-btn:hover{ background:#4A4A4A; }
+.submit-btn:active{ transform:scale(.98); background:#313131; }
 
+/* 오류 안내 (입력 시에만 표시) */
 .login-help{
-  flex:0 0 auto;
-  margin:0;
+  margin:20px 0 0;
+  min-height:22px;
   text-align:center;
-  font-size:15px;
-  font-weight:400;
-  line-height:1.6;
-  color:var(--ink);
+  font-size:14.5px;
+  font-weight:600;
+  line-height:1.5;
+  color:var(--error);
 }
-.login-help.error{ font-weight:700; }
+.login-help:empty{ visibility:hidden; }
+
+/* 등장 연출 */
+@keyframes rise{
+  from{ opacity:0; transform:translateY(14px); }
+  to{ opacity:1; transform:translateY(0); }
+}
+#screen-login.active .login-brand{ animation:rise .5s .05s ease both; }
+#screen-login.active .login-intro{ animation:rise .5s .15s ease both; }
+#screen-login.active .login-form{ animation:rise .5s .25s ease both; }
 
 @keyframes shake{
   0%,100%{ transform:translateX(0); }
@@ -243,11 +266,11 @@ img{ display:block; }
   72%{ transform:translateX(5px); }
   88%{ transform:translateX(-2px); }
 }
-.login-box.shake{ animation:shake .5s ease; }
+.login-form.shake{ animation:shake .5s ease; }
 
 @keyframes float{
-  0%,100%{ transform:translateY(-50%); }
-  50%{ transform:translateY(calc(-50% - 7px)); }
+  0%,100%{ transform:translateY(0); }
+  50%{ transform:translateY(-7px); }
 }
 
 /* ============================================================
@@ -269,7 +292,7 @@ img{ display:block; }
 }
 .home-logo{
   font-family:var(--font-display);
-  font-weight:800;
+  font-weight:700;
   font-size:31px;
   line-height:1;
   color:var(--ink);
