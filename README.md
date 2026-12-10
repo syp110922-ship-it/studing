@@ -113,6 +113,13 @@ python3 -m http.server 8000   # http://localhost:8000
 
 빌드 도구 없이 정적 파일로 실행합니다. 로그인·진도·멘티 관리는 Supabase 네트워크 연결이 필요하며, 화면 샘플은 오프라인에서도 확인할 수 있습니다. (로컬 미리보기는 `python3 -m http.server 8000 --bind 0.0.0.0`)
 
+## Netlify 배포
+
+- 저장소를 Netlify에 연결하면 [`netlify.toml`](netlify.toml)이 빌드 명령과 `dist/` 게시 경로를 자동 설정합니다.
+- 빌드는 Node.js 기본 모듈만 사용해 정적 앱 파일을 `dist/`로 복사합니다. `README.md`, UX 문서, Supabase 마이그레이션은 배포 산출물에 포함하지 않습니다.
+- 로컬 빌드 확인: `node scripts/netlify-build.js` 후 `dist/` 내용을 정적 서버로 확인하세요. `dist/`는 Git에서 제외됩니다.
+- HTTPS는 Netlify 기본 도메인과 연결된 커스텀 도메인에서 제공되며, PWA 설치 및 카메라 권한에 필요합니다.
+
 ## 디자인 토큰
 
 ```
