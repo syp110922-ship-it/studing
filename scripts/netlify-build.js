@@ -6,7 +6,13 @@ const path = require('node:path');
 
 const projectRoot = path.resolve(__dirname, '..');
 const publishDir = path.join(projectRoot, 'dist');
-const files = ['index.html', 'app.js', 'styles.css', 'service-worker.js'];
+const files = [
+  'index.html',
+  'geom-demo.html',
+  'app.js',
+  'styles.css',
+  'service-worker.js'
+];
 const directories = ['assets', 'pwa'];
 
 if (!publishDir.startsWith(projectRoot + path.sep)) {
