@@ -279,11 +279,19 @@
   /* ================= 진도 (서버 저장) ================= */
   var notifSwitch = document.getElementById('notif-switch');
 
+  var answerSubmitted = null; /* 답안 제출 시각 (progress.answerSubmitted) */
+
   function currentProgressData() {
     return {
       assignments: assignments,
-      notify: notifSwitch ? notifSwitch.getAttribute('aria-checked') === 'true' : true
+      notify: notifSwitch ? notifSwitch.getAttribute('aria-checked') === 'true' : true,
+      answerSubmitted: answerSubmitted
     };
+  }
+
+  function showCtaStatus() {
+    var el = document.getElementById('cta-status');
+    if (el) el.hidden = !answerSubmitted;
   }
 
   function loadProgress(done) {
@@ -296,6 +304,10 @@
         }
         if (data && typeof data.notify === 'boolean' && notifSwitch) {
           notifSwitch.setAttribute('aria-checked', data.notify ? 'true' : 'false');
+        }
+        if (data && data.answerSubmitted) {
+          answerSubmitted = data.answerSubmitted;
+          showCtaStatus();
         }
         if (!data) {
           /* 최초 방문: 기본 자료(로컬 index의 기록)를 서버에 저장 */
@@ -398,6 +410,189 @@
           setAdminMsg('서버에 연결할 수 없어요.', 'error');
         });
     });
+  }
+
+  /* ================= 답안 제출 (QR 카메라 · 직접 입력) =================
+     같은 과제 그룹의 두 방법 — 제출 기록은 서버 progress에 저장 */
+  var qrModal = document.getElementById('qr-modal');
+  var qrVideo = document.getElementById('qr-video');
+  var qrShot = document.getElementById('qr-shot');
+  var qrMsg = document.getElementById('qr-msg');
+  var qrDone = document.getElementById('qr-done');
+  var qrShutter = document.getElementById('qr-shutter');
+  var qrRetake = document.getElementById('qr-retake');
+  var qrSubmitBtn = document.getElementById('qr-submit');
+  var qrStream = null;
+
+  function stopCamera() {
+    if (qrStream) {
+      qrStream.getTracks().forEach(function (t) { t.stop(); });
+      qrStream = null;
+    }
+    if (qrVideo) qrVideo.srcObject = null;
+  }
+
+  function setQrMsg(text) {
+    if (!qrMsg) return;
+    qrMsg.hidden = !text;
+    qrMsg.textContent = text || '';
+  }
+
+  function resetQrModal() {
+    if (qrShot) { qrShot.hidden = true; qrShot.removeAttribute('src'); }
+    if (qrVideo) qrVideo.hidden = false;
+    if (qrDone) qrDone.hidden = true;
+    if (qrShutter) qrShutter.hidden = false;
+    if (qrRetake) qrRetake.hidden = true;
+    if (qrSubmitBtn) qrSubmitBtn.hidden = true;
+    setQrMsg('');
+  }
+
+  function startCamera() {
+    resetQrModal();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setQrMsg('이 환경에서는 카메라를 사용할 수 없어요. 보안 연결(https)에서 열어주세요.');
+      if (qrShutter) qrShutter.hidden = true;
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
+      audio: false
+    }).then(function (stream) {
+      if (!qrModal || qrModal.hidden) { /* 여는 도중 닫힌 경우 */
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        return;
+      }
+      qrStream = stream;
+      qrVideo.srcObject = stream;
+      return qrVideo.play().catch(function () {});
+    }).catch(function (err) {
+      if (!qrModal || qrModal.hidden) return;
+      if (qrShutter) qrShutter.hidden = true;
+      if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+        setQrMsg('카메라 권한이 거부되었어요. 주소창의 자물쇠 아이콘 → 카메라에서 허용해주세요.');
+      } else if (err && (err.name === 'NotFoundError' || err.name === 'OverconstrainedError')) {
+        setQrMsg('사용할 수 있는 카메라를 찾지 못했어요.');
+      } else {
+        setQrMsg('카메라를 켤 수 없어요. 잠시 후 다시 시도해주세요.');
+      }
+    });
+  }
+
+  function openQrModal() {
+    if (!qrModal) return;
+    qrModal.hidden = false;
+    startCamera(); /* 여기서 브라우저가 카메라 권한을 요청합니다 */
+  }
+
+  function closeQrModal() {
+    if (!qrModal || qrModal.hidden) return;
+    stopCamera();
+    qrModal.hidden = true;
+  }
+
+  function submitAnswer() {
+    answerSubmitted = Date.now();
+    saveProgress(); /* 서버 progress에 제출 기록 저장 */
+    showCtaStatus();
+  }
+
+  var qrBtn = document.getElementById('qr-btn');
+  if (qrBtn) qrBtn.addEventListener('click', openQrModal);
+
+  var qrClose = document.getElementById('qr-close');
+  if (qrClose) qrClose.addEventListener('click', closeQrModal);
+  var qrDoneClose = document.getElementById('qr-done-close');
+  if (qrDoneClose) qrDoneClose.addEventListener('click', closeQrModal);
+  if (qrModal) {
+    qrModal.addEventListener('click', function (e) {
+      if (e.target === qrModal) closeQrModal(); /* 오버레이 클릭 = 닫기 */
+    });
+  }
+
+  if (qrShutter) {
+    qrShutter.addEventListener('click', function () {
+      if (!qrVideo || !qrVideo.videoWidth) {
+        setQrMsg('카메라 준비 중이에요. 잠시만 기다려주세요.');
+        return;
+      }
+      try {
+        var canvas = document.createElement('canvas');
+        canvas.width = qrVideo.videoWidth;
+        canvas.height = qrVideo.videoHeight;
+        canvas.getContext('2d').drawImage(qrVideo, 0, 0);
+        qrShot.src = canvas.toDataURL('image/jpeg', 0.9);
+        qrShot.hidden = false;
+        qrVideo.hidden = true;
+        qrShutter.hidden = true;
+        if (qrRetake) qrRetake.hidden = false;
+        if (qrSubmitBtn) qrSubmitBtn.hidden = false;
+        setQrMsg('');
+      } catch (e) {
+        setQrMsg('촬영에 실패했어요. 다시 시도해주세요.');
+      }
+    });
+  }
+
+  if (qrRetake) {
+    qrRetake.addEventListener('click', function () {
+      if (qrShot) { qrShot.hidden = true; qrShot.removeAttribute('src'); }
+      if (qrVideo) qrVideo.hidden = false;
+      if (qrShutter) qrShutter.hidden = false;
+      qrRetake.hidden = true;
+      if (qrSubmitBtn) qrSubmitBtn.hidden = true;
+    });
+  }
+
+  if (qrSubmitBtn) {
+    qrSubmitBtn.addEventListener('click', function () {
+      stopCamera();
+      submitAnswer();
+      if (qrDone) qrDone.hidden = false;
+    });
+  }
+
+  /* ---- 답안 코드 직접 입력 (같은 그룹의 대안 방법) ---- */
+  var manualBtn = document.getElementById('manual-btn');
+  var manualModal = document.getElementById('manual-modal');
+  var manualCode = document.getElementById('manual-code');
+  var manualMsg = document.getElementById('manual-msg');
+  var manualCancel = document.getElementById('manual-cancel');
+  var manualSubmit = document.getElementById('manual-submit');
+
+  function closeManualModal() {
+    if (manualModal) manualModal.hidden = true;
+    if (manualMsg) manualMsg.textContent = '';
+  }
+
+  if (manualBtn && manualModal) {
+    manualBtn.addEventListener('click', function () {
+      manualModal.hidden = false;
+      if (manualCode) manualCode.value = '';
+      if (manualMsg) manualMsg.textContent = '';
+      if (manualCode) manualCode.focus();
+    });
+    if (manualCancel) manualCancel.addEventListener('click', closeManualModal);
+    manualModal.addEventListener('click', function (e) {
+      if (e.target === manualModal) closeManualModal();
+    });
+    if (manualSubmit) {
+      manualSubmit.addEventListener('click', function () {
+        var code = (manualCode.value || '').trim();
+        if (!code) {
+          if (manualMsg) manualMsg.textContent = '답안 코드를 입력해주세요.';
+          manualCode.focus();
+          return;
+        }
+        submitAnswer();
+        closeManualModal();
+      });
+    }
+    if (manualCode) {
+      manualCode.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') manualSubmit.click();
+      });
+    }
   }
 
   /* ================= 과제 데이터 (추후 채점 알고리즘 연동 지점) ================= */
@@ -514,6 +709,11 @@
         clearMenteeList();
         if (adminMsg) setAdminMsg('');
         if (notifSwitch) notifSwitch.setAttribute('aria-checked', 'true');
+        answerSubmitted = null; /* 다음 사용자의 progress가 loadProgress에서 반영 */
+        showCtaStatus();
+        stopCamera();
+        closeQrModal();
+        closeManualModal();
         closeLogoutModal();
         showTab('home');
         show('login');

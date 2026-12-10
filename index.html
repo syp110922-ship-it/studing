@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 
@@ -162,37 +162,24 @@
 <section id="screen-home" class="screen" aria-label="앱 화면">
   <div class="home-scroll">
 
-    <!-- 공통 헤더 -->
-    <header class="home-header">
+    <!-- 공통 헤더: 브랜드 그룹 -->
+    <header class="home-header" aria-label="브랜드">
       <div class="home-logo"><img src="assets/logo.png" alt="Studing"></div>
-      <div class="header-actions">
-        <button class="bell-btn" type="button" aria-label="알림">
-          <svg viewBox="0 0 24 24" fill="none" stroke="#3D3D3D" stroke-width="1.9" aria-hidden="true">
-            <path d="M12 4 C9 4 7.2 6 7.2 8.6 C7.2 12.4 5.8 13.6 5.8 13.6 H18.2 C18.2 13.6 16.8 12.4 16.8 8.6 C16.8 6 15 4 12 4 Z" stroke-linejoin="round"/>
-            <path d="M10.2 16.4 A1.9 1.9 0 0 0 13.8 16.4" stroke-linecap="round"/>
-          </svg>
-          <span class="bell-dot"></span>
-        </button>
-      </div>
     </header>
 
     <!-- ---------- 탭 1: 홈 ---------- -->
+    <!-- 의미 그룹: 인사 / 답안 제출 / 나의 학습 (각 그룹 = 하나의 목적) -->
     <div class="tab-panel" id="panel-home">
 
-      <!-- 인사 -->
-      <section class="hero">
-        <div class="hero-text">
-          <p class="hero-greet" id="hero-greet">친구님, 반가워요!</p>
-          <h1 class="hero-title">오늘도 하나씩,<br>함께 풀어봐요!</h1>
-        </div>
-        <img class="hero-char" src="assets/characters/orange.png" alt="" width="112" height="112">
+      <!-- 그룹: 인사 -->
+      <section class="greet-group" aria-label="인사">
+        <p class="hero-greet" id="hero-greet">친구님, 반가워요!</p>
       </section>
 
-      <!-- QR 제출 (전면 컬러 밴드) -->
-      <section class="cta-band">
-        <img class="cta-char" src="assets/characters/yellow.png" alt="" width="60" height="60">
-        <h2 class="cta-title">다 풀었다면<br>제출해요!</h2>
-        <button class="cta-btn" type="button">
+      <!-- 그룹: 답안 제출 (QR 촬영 · 직접 입력 = 같은 과제의 두 방법) -->
+      <section class="cta-band" aria-label="답안 제출">
+        <h2 class="group-label">답안 제출</h2>
+        <button class="cta-btn" id="qr-btn" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M4 8.5 V5.5 A1.5 1.5 0 0 1 5.5 4 H8.5" stroke-linecap="round"/>
             <path d="M15.5 4 H18.5 A1.5 1.5 0 0 1 20 5.5 V8.5" stroke-linecap="round"/>
@@ -205,25 +192,23 @@
           </svg>
           QR로 답안 제출하기
         </button>
-        <button class="cta-link" type="button">학습번호 직접 입력 <span class="chev">›</span></button>
+        <button class="cta-link" id="manual-btn" type="button">답안 코드 직접 입력 <span class="chev">›</span></button>
+        <p class="cta-status" id="cta-status" hidden>✓ 답안 제출 완료</p>
       </section>
 
-      <!-- 나의 학습 (탭으로 이동하는 지표 행) -->
-      <section class="block">
+      <!-- 그룹: 나의 학습 (지표 → 상세 탭 드릴다운) -->
+      <section class="block" aria-label="나의 학습">
         <div class="section-head">
           <h3>나의 학습</h3>
-          <button class="section-link" type="button" data-goto="grades">성적 <span class="chev">›</span></button>
         </div>
         <div class="stats-row">
           <button class="stat" type="button" data-goto="assignments">
             <p class="stat-label">제출할 과제</p>
             <p class="stat-value" id="stat-pending">2<span>개</span></p>
-            <img class="stat-char" src="assets/characters/pink.png" alt="" width="52" height="49">
           </button>
           <button class="stat" type="button" data-goto="grades">
             <p class="stat-label">평균 점수</p>
             <p class="stat-value">87<span>점</span></p>
-            <img class="stat-char" src="assets/characters/green.png" alt="" width="56" height="54">
           </button>
         </div>
       </section>
@@ -231,9 +216,7 @@
 
     <!-- ---------- 탭 2: 과제 ---------- -->
     <div class="tab-panel" id="panel-assignments" hidden>
-      <h2 class="panel-title">과제
-        <img class="panel-mascot" src="assets/characters/blue.png" alt="" width="36" height="50">
-      </h2>
+      <h2 class="panel-title">과제</h2>
       <div class="list" id="all-task-list"></div>
     </div>
 
@@ -371,6 +354,51 @@
   </nav>
 </section>
 
+<!-- QR 답안 제출: 카메라 팝업 (카메라 권한 요청) -->
+<div class="modal-overlay cam-overlay" id="qr-modal" hidden>
+  <div class="cam-modal" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+    <div class="cam-head">
+      <span class="cam-title" id="qr-modal-title">QR 답안 제출</span>
+      <button class="cam-close" id="qr-close" type="button" aria-label="닫기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M6 6 L18 18 M18 6 L6 18" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="cam-stage">
+      <video id="qr-video" autoplay playsinline muted></video>
+      <img id="qr-shot" alt="촬영한 답안" hidden>
+      <div class="cam-frame" aria-hidden="true"></div>
+      <p class="cam-msg" id="qr-msg" hidden></p>
+      <div class="cam-done" id="qr-done" hidden>
+        <p class="cam-done-text">✓ 답안 제출 완료</p>
+        <button class="cam-btn primary" id="qr-done-close" type="button">확인</button>
+      </div>
+    </div>
+
+    <div class="cam-actions" id="cam-actions">
+      <button class="cam-btn ghost" id="qr-retake" type="button" hidden>다시 촬영</button>
+      <button class="cam-btn shutter" id="qr-shutter" type="button" aria-label="촬영"></button>
+      <button class="cam-btn primary" id="qr-submit" type="button" hidden>제출</button>
+    </div>
+  </div>
+</div>
+
+<!-- 답안 코드 직접 입력 (QR과 같은 과제 그룹의 대안 방법) -->
+<div class="modal-overlay" id="manual-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="manual-title">
+    <p class="modal-text" id="manual-title">답안 코드 직접 입력</p>
+    <input class="manual-input" id="manual-code" type="text" inputmode="text"
+           placeholder="답안 코드" autocomplete="off" aria-label="답안 코드">
+    <p class="modal-sub" id="manual-msg" role="alert"></p>
+    <div class="modal-actions">
+      <button class="modal-btn cancel" id="manual-cancel" type="button">취소</button>
+      <button class="modal-btn confirm" id="manual-submit" type="button">제출</button>
+    </div>
+  </div>
+</div>
+
 <!-- 로그아웃 확인 모달 -->
 <div class="modal-overlay" id="logout-modal" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="logout-modal-text">
@@ -382,6 +410,6 @@
   </div>
 </div>
 
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
