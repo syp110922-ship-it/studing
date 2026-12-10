@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeomRender — 수학 도형 렌더링 엔진 데모</title>
+<!-- 폰트: 한글 SUITE / 영문 Fredoka (CDN + 로컬 폴백) -->
+<link href="https://cdn.jsdelivr.net/gh/sun-typeface/SUITE@2/fonts/static/woff2/SUITE.css" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&display=swap" rel="stylesheet">
+<style>
+  @font-face{ font-family:'SUITE'; src:url('assets/fonts/SUITE-Light.woff2') format('woff2'); font-weight:300; font-display:swap; }
+  @font-face{ font-family:'SUITE'; src:url('assets/fonts/SUITE-Regular.woff2') format('woff2'); font-weight:400; font-display:swap; }
+  @font-face{ font-family:'SUITE'; src:url('assets/fonts/SUITE-Medium.woff2') format('woff2'); font-weight:500; font-display:swap; }
+  @font-face{ font-family:'SUITE'; src:url('assets/fonts/SUITE-SemiBold.woff2') format('woff2'); font-weight:600; font-display:swap; }
+  @font-face{ font-family:'SUITE'; src:url('assets/fonts/SUITE-Bold.woff2') format('woff2'); font-weight:700; font-display:swap; }
+  @font-face{ font-family:'SUITE'; src:url('assets/fonts/SUITE-ExtraBold.woff2') format('woff2'); font-weight:800; font-display:swap; }
+  @font-face{ font-family:'Fredoka'; src:url('assets/fonts/Fredoka-var.woff2') format('woff2-variations'); font-weight:300 700; font-display:swap; }
+
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  body{
+    font-family:'SUITE', -apple-system, BlinkMacSystemFont, sans-serif;
+    background:#F6F5EF; color:#1F1F1F;
+    padding:40px 20px 80px;
+  }
+  header{ max-width:960px; margin:0 auto 32px; }
+  h1{ font-size:28px; font-weight:800; letter-spacing:-.02em; }
+  h1 span{ font-family:'Fredoka', sans-serif; font-weight:700; color:#4C7BD9; }
+  .sub{ margin-top:8px; font-size:14.5px; color:#666; line-height:1.6; }
+  code{ background:#ECEBE3; border-radius:6px; padding:1px 6px; font-size:13px; }
+  .grid{
+    max-width:960px; margin:0 auto;
+    display:grid; grid-template-columns:repeat(auto-fill, minmax(300px,1fr)); gap:22px;
+  }
+  .card{
+    background:#FFF; border:1.5px solid #1F1F1F; border-radius:14px;
+    padding:18px 18px 14px; box-shadow:0 2px 0 rgba(31,31,31,.08);
+  }
+  .card h2{ font-size:16px; font-weight:700; margin-bottom:4px; }
+  .card p{ font-size:12.5px; color:#777; margin-bottom:12px; line-height:1.5; }
+  .figure{ display:flex; justify-content:center; }
+  .figure svg{ max-width:100%; height:auto; }
+  .warn{
+    display:none; margin-top:10px; padding:8px 10px;
+    background:#FFF4E8; border:1px dashed #E08A3C; border-radius:8px;
+    font-size:12px; color:#A05A1C; line-height:1.5;
+  }
+  .warn.on{ display:block; }
+  .api{
+    max-width:960px; margin:36px auto 0; background:#1F1F1F; color:#DDE8FF;
+    border-radius:14px; padding:20px 22px; font-size:13px; line-height:1.7;
+    font-family:ui-monospace, Menlo, Consolas, monospace; overflow-x:auto;
+    white-space:pre;
+  }
+  .api b{ color:#8FB8FF; font-weight:600; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span>GeomRender</span> — 도형 렌더링 엔진 데모</h1>
+  <p class="sub">
+    단일 파일 <code>assets/geom-render.js</code>를 어떤 페이지에 넣기만 하면 동작하는 무상태 렌더러입니다.
+    <code>data-geom</code> 속성에 JSON 명세(설계서 §4와 동일한 스키마)를 붙여 넣으면 SVG로 자동 렌더링됩니다.
+    제약은 수치 솔버가 풀고, 라벨은 앵커 기반으로 자동 배치하며, 불가능한 제약은 <b>warnings</b>로 반환합니다.
+  </p>
+</header>
+
+<div class="grid">
+
+  <!-- 1. 삼각형 SSS + 라벨/길이/각도 -->
+  <div class="card">
+    <h2>① 삼각형 (길이·각 제약 해석)</h2>
+    <p>BC=6, AB=5, ∠ABC=60° → 좌표를 솔버가 자동 해석</p>
+    <div class="figure" data-geom='{
+      "spec": {
+        "entities": [
+          {"id":"A","type":"point"}, {"id":"B","type":"point"}, {"id":"C","type":"point"},
+          {"id":"tri","type":"polygon","vertices":["A","B","C"]}
+        ],
+        "constraints": [
+          {"type":"length","target":["B","C"],"value":6},
+          {"type":"length","target":["A","B"],"value":5},
+          {"type":"angle","target":["A","B","C"],"degrees":60}
+        ],
+        "annotations": [
+          {"type":"label","target":"A","text":"A"},
+          {"type":"label","target":"B","text":"B"},
+          {"type":"label","target":"C","text":"C"},
+          {"type":"length_label","target":["B","C"],"text":"6"},
+          {"type":"length_label","target":["A","B"],"text":"5"},
+          {"type":"angle_mark","target":["A","B","C"],"text":"60°"}
+        ]
+      },
+      "output": {"format":"svg","theme":"korean_exam","width":320}
+    }'></div>
+  </div>
+
+  <!-- 2. 직각삼각형 + 빗금 -->
+  <div class="card">
+    <h2>② 직각삼각형 (직각 기호 · 빗금)</h2>
+    <p>고정 좌표 + right_angle 마크 + tick 마크</p>
+    <div class="figure" data-geom='{
+      "spec": {
+        "entities": [
+          {"id":"A","type":"point","x":-2,"y":0},
+          {"id":"B","type":"point","x":2.5,"y":0},
+          {"id":"C","type":"point","x":-2,"y":3.4},
+          {"id":"tri","type":"polygon","vertices":["A","C","B"]}
+        ],
+        "constraints": [],
+        "annotations": [
+          {"type":"label","target":"A","text":"A"},
+          {"type":"label","target":"B","text":"B"},
+          {"type":"label","target":"C","text":"C"},
+          {"type":"right_angle","target":["C","A","B"]},
+          {"type":"length_label","target":["A","B"],"text":"4.5"},
+          {"type":"length_label","target":["A","C"],"text":"3.4"},
+          {"type":"tick","target":["A","C"],"count":1},
+          {"type":"tick","target":["A","B"],"count":1}
+        ]
+      },
+      "output": {"theme":"korean_exam","width":300}
+    }'></div>
+  </div>
+
+  <!-- 3. 원 + 중심 각 -->
+  <div class="card">
+    <h2>③ 원 (through 점으로 반지름 결정)</h2>
+    <p>원 O는 점 A를 지나도록 반지름 자동 계산</p>
+    <div class="figure" data-geom='{
+      "spec": {
+        "entities": [
+          {"id":"O","type":"point","x":0,"y":0},
+          {"id":"A","type":"point","x":2.6,"y":1.4},
+          {"id":"B","type":"point","x":-2.2,"y":2.3},
+          {"id":"cir","type":"circle","center":"O","through":["A"]},
+          {"type":"segment","from":"O","to":"A"},
+          {"type":"segment","from":"O","to":"B"}
+        ],
+        "constraints": [],
+        "annotations": [
+          {"type":"label","target":"O","text":"O"},
+          {"type":"label","target":"A","text":"A"},
+          {"type":"label","target":"B","text":"B"}
+        ]
+      },
+      "output": {"theme":"korean_exam","width":300}
+    }'></div>
+  </div>
+
+  <!-- 4. 함수 그래프 + 축 -->
+  <div class="card">
+    <h2>④ 함수 그래프 (축 · 점근선 분리)</h2>
+    <p>y = x² − 2 (실제 함수식을 샘플링하여 곡선 생성)</p>
+    <div class="figure" data-geom='{
+      "spec": {
+        "entities": [
+          {"type":"axes"},
+          {"id":"f","type":"function","expr":"x^2 - 2","domain":[-3.6,3.6]}
+        ],
+        "constraints": [],
+        "annotations": []
+      },
+      "output": {"theme":"korean_exam","width":320}
+    }'></div>
+  </div>
+
+  <!-- 5. textbook 테마 -->
+  <div class="card">
+    <h2>⑤ textbook 테마 (파스텔 면 채움)</h2>
+    <p>같은 명세를 테마만 바꿔 렌더 — 면채움·컬러 팔레트</p>
+    <div class="figure" data-geom='{
+      "spec": {
+        "entities": [
+          {"id":"A","type":"point","x":-2.6,"y":-1.6},
+          {"id":"B","type":"point","x":2.8,"y":-1.2},
+          {"id":"C","type":"point","x":1.6,"y":2.4},
+          {"id":"D","type":"point","x":-1.8,"y":2.0},
+          {"id":"quad","type":"polygon","vertices":["A","B","C","D"]}
+        ],
+        "constraints": [],
+        "annotations": [
+          {"type":"label","target":"A","text":"A"},
+          {"type":"label","target":"B","text":"B"},
+          {"type":"label","target":"C","text":"C"},
+          {"type":"label","target":"D","text":"D"}
+        ]
+      },
+      "output": {"theme":"textbook","width":320}
+    }'></div>
+  </div>
+
+  <!-- 6. 불가능한 제약 → warnings -->
+  <div class="card">
+    <h2>⑥ 불가능한 제약 → warnings</h2>
+    <p>삼각부등식 위배(3, 4, 10): 부분 결과 + 구조화된 진단 메시지</p>
+    <div class="figure" id="bad-case" data-geom='{
+      "spec": {
+        "entities": [
+          {"id":"A","type":"point"}, {"id":"B","type":"point"}, {"id":"C","type":"point"},
+          {"id":"tri","type":"polygon","vertices":["A","B","C"]}
+        ],
+        "constraints": [
+          {"type":"length","target":["A","B"],"value":3},
+          {"type":"length","target":["B","C"],"value":4},
+          {"type":"length","target":["A","C"],"value":10}
+        ],
+        "annotations": [
+          {"type":"label","target":"A","text":"A"},
+          {"type":"label","target":"B","text":"B"},
+          {"type":"label","target":"C","text":"C"},
+          {"type":"length_label","target":["A","C"],"text":"10"}
+        ]
+      },
+      "output": {"theme":"korean_exam","width":300}
+    }'></div>
+    <div class="warn" id="bad-warn"></div>
+  </div>
+
+</div>
+
+<div class="api"><b>// 어떤 페이지에서든 같은 계약 (설계서 §4)</b>
+const res = GeomRender.render({
+  spec:    { entities:[...], constraints:[...], annotations:[...] },
+  output:  { format:"svg", theme:"korean_exam", width:320, include_metadata:true }
+});
+res.status          // "success" | "error"
+res.content         // "&lt;svg ...&gt;" 문자열
+res.metadata        // { resolved_coordinates, overlap_score, warnings, render_ms }
+
+<b>// 또는 data-geom 속성으로 선언적 사용</b>
+&lt;div data-geom='{ "spec": {...}, "output": {...} }'&gt;&lt;/div&gt;</div>
+
+<script src="assets/geom-render.js"></script>
+<script>
+  //⑥ 경고 메시지를 화면에 표시
+  (function () {
+    var el = document.getElementById('bad-case');
+    var w = el && el.getAttribute('data-geom-warnings');
+    if (w) {
+      var box = document.getElementById('bad-warn');
+      box.textContent = '⚠ ' + JSON.parse(w).join(' / ');
+      box.classList.add('on');
+    }
+  })();
+</script>
+
+</body>
+</html>
