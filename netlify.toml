@@ -3,7 +3,7 @@
   publish = "dist"
 
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
 
 # The app requests the camera for QR scanning and does not need other powerful browser APIs.
 [[headers]]
