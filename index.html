@@ -3,118 +3,37 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FAF9D7">
-<meta http-equiv="Cache-Control" content="no-store">
+<meta name="theme-color" content="#FFFDF2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="STUDING">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="pwa/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="pwa/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="pwa/icons/apple-touch-icon.png">
 <title>STUDING</title>
-<!-- 폰트: 한글 SUITE / 영문 Fredoka (CDN + 로컬 폴백) -->
-<link href="https://cdn.jsdelivr.net/gh/sun-typeface/SUITE@2/fonts/static/woff2/SUITE.css" rel="stylesheet">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=6">
+<!-- 앱 오프라인 사용을 위해 로컬 폰트를 미리 준비합니다. -->
+<link rel="preload" href="assets/fonts/SUITE-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/Fredoka-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=13">
+<link rel="stylesheet" href="pwa/pwa-install-guide.css?v=1">
 </head>
 <body>
 
 <!-- ======================= 1. SPLASH ======================= -->
 <section id="screen-splash" class="screen active" aria-label="스플래시 화면">
-  <div class="spacer" style="flex:20.5"></div>
 
   <header class="splash-title">
-    <p class="splash-welcome">WELCOME TO</p>
     <h1 class="splash-studing">STUDING</h1>
   </header>
 
-  <div class="spacer" style="flex:12.7"></div>
-
-  <div class="splash-frame" aria-hidden="true">
-    <!-- 손그림 스타일 공부하는 사람 삽화 -->
-    <svg class="illus" viewBox="0 0 514 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="책상에서 공부하는 사람 그림">
-      <g fill="none" stroke="#3D3D3D" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
-
-        <!-- 틀 -->
-        <path d="M5 8 L509 4 L511 253 L3 257 Z" stroke-width="4.6"/>
-
-        <!-- 창문 -->
-        <path d="M148 27 L239 18 L242 143 L146 151 Z"/>
-        <path d="M154 35 L233 27 L236 136 L152 144 Z" stroke-width="2.6"/>
-        <path d="M153 89 L236 82" stroke-width="2.8"/>
-        <!-- 창틀 위 책 -->
-        <path d="M163 137 L163 102 L176 100 L176 136" fill="#3D3D3D" stroke-width="2.4"/>
-        <path d="M180 136 L180 98 L193 97 L193 135" fill="#3D3D3D" stroke-width="2.4"/>
-        <path d="M196 135 L196 105 L209 104 L209 134" stroke-width="2.6"/>
-        <path d="M199 128 L206 127 M199 120 L206 119" stroke-width="2"/>
-
-        <!-- 책상 선 -->
-        <path d="M186 191 L414 186"/>
-
-        <!-- 책더미 -->
-        <path d="M119 156 L204 151 L207 162 L121 167 Z" fill="#FAF9D7"/>
-        <path d="M196 153 L198 163" stroke-width="2"/>
-        <path d="M121 167 L207 162 L208 174 L120 179 Z" fill="#FAF9D7"/>
-        <path d="M120 179 L208 174 L209 186 L119 191 Z" fill="#FAF9D7"/>
-        <path d="M197 176 L199 187" stroke-width="2"/>
-        <path d="M119 191 L209 186 L210 198 L118 203 Z" fill="#FAF9D7"/>
-        <path d="M118 203 L210 198 L211 211 L117 216 Z" fill="#FAF9D7"/>
-        <path d="M198 200 L200 212" stroke-width="2"/>
-        <path d="M117 216 L211 211 L212 226 L116 231 Z" fill="#FAF9D7"/>
-
-        <!-- 검은 노트북/공책 -->
-        <path d="M198 212 L246 201 L253 230 L205 242 Z" fill="#3D3D3D" stroke-width="3"/>
-        <path d="M203 234 L248 224" stroke="#FAF9D7" stroke-width="3"/>
-
-        <!-- 사람: 몸통 -->
-        <path d="M268 150 C250 156 238 170 237 191 L347 191 C348 170 336 155 318 148 Z" fill="#FAF9D7"/>
-        <!-- 얼굴 -->
-        <path d="M270 128 C266 146 274 161 290 163 C306 165 316 154 318 140 C314 132 306 126 296 124 C286 122 276 124 270 128 Z" fill="#FAF9D7"/>
-        <!-- 머리카락 -->
-        <path d="M262 138 C254 106 268 82 292 82 C316 82 332 104 324 130 C321 142 316 150 312 152 L308 140 C312 130 312 118 304 110 C292 118 276 120 268 132 Z" fill="#3D3D3D" stroke-width="2.4"/>
-        <!-- 얼굴 표정 (아래 보고 있음) -->
-        <path d="M276 132 C279 130 284 130 287 131" stroke-width="2.4"/>
-        <circle cx="282" cy="139" r="2.4" fill="#3D3D3D" stroke="none"/>
-        <path d="M272 146 C270 149 272 151 275 151" stroke-width="2.2"/>
-        <path d="M276 157 C279 158 283 158 286 156" stroke-width="2.2"/>
-        <!-- 목선 -->
-        <path d="M276 156 C284 162 296 163 304 158" stroke-width="2.4"/>
-
-        <!-- 오른팔 (얼굴 받치는 팔) -->
-        <path d="M320 152 C338 158 354 172 358 186 C360 193 354 197 348 193 C342 186 334 176 324 170 C316 165 310 158 312 151 C314 146 318 148 320 152 Z" fill="#FAF9D7"/>
-        <path d="M336 179 L346 187" stroke-width="2.2"/>
-        <path d="M307 146 C310 141 317 141 319 147 C320 152 316 156 312 155 C308 154 305 150 307 146 Z" fill="#FAF9D7"/>
-
-        <!-- 종이 -->
-        <path d="M242 193 L320 189 L325 213 L246 217 Z" fill="#FAF9D7"/>
-        <path d="M255 200 L304 197" stroke-width="2"/>
-        <path d="M255 208 L293 205" stroke-width="2"/>
-
-        <!-- 왼팔 (펜 잡는 팔) -->
-        <path d="M250 162 C241 169 236 182 238 193 C239 200 247 201 250 195 C253 187 257 179 263 173 C267 169 264 161 258 161 C255 161 252 161 250 162 Z" fill="#FAF9D7"/>
-        <path d="M246 196 L240 211" stroke-width="3"/>
-        <path d="M240 211 L237 218" stroke-width="4"/>
-
-        <!-- 스탠드 램프 -->
-        <path d="M338 151 C333 127 350 110 371 114 C387 117 396 131 391 144 L370 151 C357 155 345 155 338 151 Z" fill="#FAF9D7"/>
-        <path d="M391 150 L397 157" stroke-width="3"/>
-        <circle cx="398" cy="160" r="5" fill="#FAF9D7"/>
-        <path d="M398 165 L398 181" stroke-width="3.4"/>
-        <ellipse cx="397" cy="186" rx="21" ry="6.5" fill="#FAF9D7"/>
-
-        <!-- 펼친 책 -->
-        <path d="M334 220 C346 208 360 204 370 208 L370 231 C360 227 346 229 334 237 Z" fill="#FAF9D7"/>
-        <path d="M370 208 C381 204 395 208 407 219 L407 236 C395 228 381 226 370 231 Z" fill="#FAF9D7"/>
-        <path d="M344 221 L362 216 M345 228 L362 224" stroke-width="2"/>
-        <path d="M378 216 L398 223 M378 223 L397 230" stroke-width="2"/>
-      </g>
-    </svg>
+  <div class="splash-frame">
+    <img class="illus splash-character" src="assets/splash-chick.png" alt="회색 병아리 캐릭터">
   </div>
 
-  <div class="spacer" style="flex:21.3"></div>
-
   <footer class="splash-footer">
-    <p>MADE BY EMOTICON</p>
     <img src="assets/footer-logo.png" alt="" width="20" height="23">
   </footer>
-
-  <div class="spacer" style="flex:1.9"></div>
 </section>
 
 <!-- ======================= 2. LOGIN ======================= -->
@@ -130,19 +49,19 @@
       <img class="login-char" src="assets/characters/pink.png" alt="" width="64" height="64">
     </div>
 
-    <p class="login-hint">이름 2글자와 출생년도를 제외한 생일을 입력해주세요</p>
+    <p class="login-hint" id="birth-hint">이름 2글자와 생일 4자리(MMDD)를 입력해주세요.</p>
 
     <form class="login-form" id="login-form" novalidate>
       <div class="field">
         <label class="field-label" for="name-input">이름</label>
         <input class="field-input" id="name-input" type="text" inputmode="text"
-               autocomplete="off" spellcheck="false" aria-label="이름" maxlength="2">
+               autocomplete="given-name" spellcheck="false" placeholder="한글 이름 2글자" maxlength="2">
       </div>
 
       <div class="field">
         <label class="field-label" for="birth-input">생일</label>
         <input class="field-input" id="birth-input" type="text" inputmode="numeric"
-               autocomplete="off" aria-label="생일" maxlength="4">
+               autocomplete="off" placeholder="예: 0315" maxlength="4" aria-describedby="birth-hint">
       </div>
 
       <button class="submit-btn" type="submit" aria-label="로그인">
@@ -150,9 +69,10 @@
           <path d="M6 16 H25" stroke-linecap="round"/>
           <path d="M19 10 L25 16 L19 22" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
+        <span>로그인</span>
       </button>
 
-      <p class="login-help" id="login-help" role="alert"></p>
+      <p class="login-help" id="login-help" role="alert" aria-live="polite"></p>
     </form>
 
   </div>
@@ -170,30 +90,27 @@
     <!-- ---------- 탭 1: 홈 ---------- -->
     <!-- 의미 그룹: 인사 / 답안 제출 / 나의 학습 (각 그룹 = 하나의 목적) -->
     <div class="tab-panel" id="panel-home">
+      <p class="sync-status" id="sync-status" role="status" aria-live="polite" hidden></p>
 
       <!-- 그룹: 인사 -->
       <section class="greet-group" aria-label="인사">
-        <p class="hero-greet" id="hero-greet">친구님, 반가워요!</p>
+        <div>
+          <p class="hero-eyebrow">오늘도 한 걸음씩</p>
+          <h1 class="hero-greet" id="hero-greet" tabindex="-1">친구님, 반가워요!</h1>
+        </div>
+
       </section>
 
-      <!-- 그룹: 답안 제출 (QR 촬영 · 직접 입력 = 같은 과제의 두 방법) -->
+      <!-- 그룹: 답안 입력 -->
       <section class="cta-band" aria-label="답안 제출">
         <h2 class="group-label">답안 제출</h2>
-        <button class="cta-btn" id="qr-btn" type="button">
+        <button class="cta-btn" id="answer-open" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path d="M4 8.5 V5.5 A1.5 1.5 0 0 1 5.5 4 H8.5" stroke-linecap="round"/>
-            <path d="M15.5 4 H18.5 A1.5 1.5 0 0 1 20 5.5 V8.5" stroke-linecap="round"/>
-            <path d="M20 15.5 V18.5 A1.5 1.5 0 0 1 18.5 20 H15.5" stroke-linecap="round"/>
-            <path d="M8.5 20 H5.5 A1.5 1.5 0 0 1 4 18.5 V15.5" stroke-linecap="round"/>
-            <rect x="7.5" y="7.5" width="4" height="4" rx="0.6" fill="currentColor" stroke="none"/>
-            <rect x="13" y="7.5" width="3.5" height="3.5" rx="0.6" fill="currentColor" stroke="none"/>
-            <rect x="7.5" y="13" width="3.5" height="3.5" rx="0.6" fill="currentColor" stroke="none"/>
-            <path d="M13.5 13.5 H16.5 V16.5 H13.5 Z" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M4 20h4l11-11a2.1 2.1 0 0 0-4-4L4 16v4Z" stroke-linejoin="round"/>
+            <path d="m13.5 6.5 4 4" stroke-linecap="round"/>
           </svg>
-          QR로 답안 제출하기
+          답안 입력하기
         </button>
-        <button class="cta-link" id="manual-btn" type="button">답안 코드 직접 입력 <span class="chev">›</span></button>
-        <p class="cta-status" id="cta-status" hidden>✓ 답안 제출 완료</p>
       </section>
 
       <!-- 그룹: 나의 학습 (지표 → 상세 탭 드릴다운) -->
@@ -202,13 +119,13 @@
           <h3>나의 학습</h3>
         </div>
         <div class="stats-row">
-          <button class="stat" type="button" data-goto="assignments">
-            <p class="stat-label">제출할 과제</p>
-            <p class="stat-value" id="stat-pending">2<span>개</span></p>
+          <button class="stat" type="button" data-goto="assignments" aria-label="미제출 과제 목록 보기">
+            <p class="stat-label">미제출 과제</p>
+            <p class="stat-value" id="stat-pending">—<span>개</span></p>
           </button>
-          <button class="stat" type="button" data-goto="grades">
-            <p class="stat-label">평균 점수</p>
-            <p class="stat-value">87<span>점</span></p>
+          <button class="stat" type="button" data-goto="assignments" aria-label="제출한 과제 목록 보기">
+            <p class="stat-label">제출한 과제</p>
+            <p class="stat-value" id="stat-complete">—<span>개</span></p>
           </button>
         </div>
       </section>
@@ -217,97 +134,44 @@
     <!-- ---------- 탭 2: 과제 ---------- -->
     <div class="tab-panel" id="panel-assignments" hidden>
       <h2 class="panel-title">과제</h2>
-      <div class="list" id="all-task-list"></div>
+      <p class="panel-intro">멘토가 배정한 과제와 문항별 답을 확인해요.</p>
+      <div class="list task-list" id="all-task-list"></div>
+      <section class="empty-state assignment-empty" id="assignment-empty" hidden>
+        <div class="empty-icon" aria-hidden="true">✎</div>
+        <h3>아직 배정된 과제가 없어요</h3>
+        <p>과제가 배정되면 이곳에서 답을 입력할 수 있어요.</p>
+      </section>
     </div>
 
     <!-- ---------- 탭 3: 성적 (그래프 빈 골격 — 값 없음) ---------- -->
     <div class="tab-panel" id="panel-grades" hidden>
       <h2 class="panel-title">성적</h2>
-
-      <div class="section-head">
-        <h3>과제 점수 추이</h3>
-      </div>
-      <svg class="chart" viewBox="0 0 350 180" xmlns="http://www.w3.org/2000/svg"
-           role="img" aria-label="점수 추이 그래프 틀 (아직 데이터 없음)">
-        <!-- 눈금선 -->
-        <line x1="42" y1="16" x2="342" y2="16" stroke="#3D3D3D" stroke-opacity=".2" stroke-dasharray="5 5"/>
-        <line x1="42" y1="86" x2="342" y2="86" stroke="#3D3D3D" stroke-opacity=".2" stroke-dasharray="5 5"/>
-        <!-- 축 -->
-        <line x1="42" y1="12" x2="42" y2="156" stroke="#3D3D3D" stroke-width="2" stroke-linecap="round"/>
-        <line x1="42" y1="156" x2="342" y2="156" stroke="#3D3D3D" stroke-width="2" stroke-linecap="round"/>
-        <!-- x축 눈금 -->
-        <g stroke="#3D3D3D" stroke-width="2" stroke-linecap="round">
-          <line x1="42" y1="156" x2="42" y2="163"/>
-          <line x1="102" y1="156" x2="102" y2="163"/>
-          <line x1="162" y1="156" x2="162" y2="163"/>
-          <line x1="222" y1="156" x2="222" y2="163"/>
-          <line x1="282" y1="156" x2="282" y2="163"/>
-          <line x1="342" y1="156" x2="342" y2="163"/>
-        </g>
-        <!-- y축 눈금값 -->
-        <text class="chart-tick" x="34" y="20" text-anchor="end">100</text>
-        <text class="chart-tick" x="34" y="90" text-anchor="end">50</text>
-        <text class="chart-tick" x="34" y="160" text-anchor="end">0</text>
-      </svg>
-
-      <div class="list metric-list">
-        <div class="list-row between">
-          <span class="metric-key">평균 점수</span><span class="metric-val">—</span>
-        </div>
-        <div class="list-row between">
-          <span class="metric-key">최고 점수</span><span class="metric-val">—</span>
-        </div>
-        <div class="list-row between">
-          <span class="metric-key">제출한 과제</span><span class="metric-val">—</span>
-        </div>
-      </div>
+      <section class="empty-state" aria-labelledby="grades-empty-title">
+        <div class="empty-icon" aria-hidden="true">✦</div>
+        <h3 id="grades-empty-title">점수 정보가 아직 연결되지 않았어요</h3>
+        <p>점수 데이터가 준비되면 여기에서<br>나의 학습 흐름을 확인할 수 있어요.</p>
+        <button class="inline-action" type="button" data-goto="assignments">과제 확인하기 <span aria-hidden="true">→</span></button>
+      </section>
     </div>
 
     <!-- ---------- 탭 4: 내 정보 ---------- -->
     <div class="tab-panel" id="panel-profile" hidden>
       <h2 class="panel-title">내 정보</h2>
-
-      <div class="profile-head">
-        <img src="assets/characters/yellow.png" alt="" width="64" height="64">
-        <div class="profile-id">
-          <p class="profile-name" id="profile-name">—</p>
-          <span class="role-badge" id="role-badge" hidden></span>
-        </div>
-      </div>
-
-      <div class="list">
-        <div class="list-row between">
-          <span class="info-key">이름</span><span class="info-val" id="info-name">—</span>
-        </div>
-        <div class="list-row between">
-          <span class="info-key">생일</span><span class="info-val" id="info-birth">—</span>
-        </div>
-        <div class="list-row between">
-          <span class="info-key">알림</span>
-          <button class="switch" id="notif-switch" type="button" role="switch"
-                  aria-checked="true" aria-label="알림 설정"></button>
-        </div>
-        <button class="list-row between logout" id="logout-btn" type="button">로그아웃</button>
-      </div>
-
-      <!-- 관리자 기능 (멘토 전용) -->
-      <section class="block admin-block" id="admin-block" hidden>
-        <div class="section-head">
-          <h3>관리자 기능</h3>
-        </div>
-
-        <form class="admin-form" id="mentee-form" novalidate>
-          <div class="admin-fields">
-            <input class="admin-input" id="mentee-name" type="text" inputmode="text"
-                   placeholder="이름" maxlength="2" autocomplete="off" aria-label="멘티 이름">
-            <input class="admin-input" id="mentee-birth" type="text" inputmode="numeric"
-                   placeholder="생일 (MMDD)" maxlength="4" autocomplete="off" aria-label="멘티 생일">
-            <button class="admin-add" type="submit">등록</button>
+      <section class="profile-card">
+        <div class="profile-head">
+          <img src="assets/characters/yellow.png" alt="" width="64" height="64">
+          <div class="profile-id">
+            <p class="profile-name" id="profile-name">—</p>
+            <span class="role-badge" id="role-badge" hidden></span>
           </div>
-          <p class="admin-msg" id="admin-msg" role="alert"></p>
-        </form>
-
-        <ul class="mentee-list" id="mentee-list"></ul>
+        </div>
+        <p class="profile-summary">계정과 학습 설정을 관리해요.</p>
+        <button class="profile-action" id="profile-settings-open" type="button">
+          계정 및 알림 설정 <span aria-hidden="true">→</span>
+        </button>
+        <button class="profile-action admin-launch" id="admin-open" type="button" hidden>
+          멘토 관리센터 <span aria-hidden="true">↗</span>
+        </button>
       </section>
     </div>
 
@@ -354,62 +218,168 @@
   </nav>
 </section>
 
-<!-- QR 답안 제출: 카메라 팝업 (카메라 권한 요청) -->
-<div class="modal-overlay cam-overlay" id="qr-modal" hidden>
-  <div class="cam-modal" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
-    <div class="cam-head">
-      <span class="cam-title" id="qr-modal-title">QR 답안 제출</span>
-      <button class="cam-close" id="qr-close" type="button" aria-label="닫기">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-          <path d="M6 6 L18 18 M18 6 L6 18" stroke-linecap="round"/>
-        </svg>
-      </button>
+<!-- 내 정보: 계정·알림·로그아웃을 한 팝업에서 관리 -->
+<div class="modal-overlay" id="profile-modal" hidden>
+  <div class="modal profile-modal-card" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
+    <div class="dialog-head">
+      <div><p class="dialog-kicker">MY STUDING</p><h2 class="dialog-title" id="profile-modal-title">계정 및 알림</h2></div>
+      <button class="dialog-close" id="profile-close" type="button" aria-label="닫기">×</button>
     </div>
-
-    <div class="cam-stage">
-      <video id="qr-video" autoplay playsinline muted></video>
-      <img id="qr-shot" alt="촬영한 답안" hidden>
-      <div class="cam-frame" aria-hidden="true"></div>
-      <p class="cam-msg" id="qr-msg" hidden></p>
-      <div class="cam-done" id="qr-done" hidden>
-        <p class="cam-done-text">✓ 답안 제출 완료</p>
-        <button class="cam-btn primary" id="qr-done-close" type="button">확인</button>
+    <div id="profile-settings-view">
+      <div class="profile-detail-list">
+        <div class="profile-detail-row"><span>이름</span><strong id="info-name">—</strong></div>
+        <div class="profile-detail-row"><span>생일</span><strong id="info-birth">—</strong></div>
+        <div class="profile-detail-row"><span>알림</span>
+          <button class="switch" id="notif-switch" type="button" role="switch" aria-checked="true" aria-label="알림 설정"></button>
+        </div>
       </div>
+      <p class="profile-privacy-note">생일은 계정 확인에 사용돼요.</p>
+      <button class="profile-action pwa-guide-open" id="pwa-guide-open" type="button">앱 설치 방법 <span aria-hidden="true">→</span></button>
+      <button class="logout-entry" id="logout-btn" type="button">로그아웃 <span aria-hidden="true">→</span></button>
     </div>
+    <section class="logout-confirm-panel" id="logout-confirm-view" hidden aria-labelledby="logout-confirm-title">
+      <h3 id="logout-confirm-title">로그아웃할까요?</h3>
+      <p>이 기기의 로그인 세션만 종료돼요. 학습 기록은 보관됩니다.</p>
+      <div class="modal-actions">
+        <button class="modal-btn cancel" id="logout-cancel" type="button">계속 사용</button>
+        <button class="modal-btn confirm danger" id="logout-confirm" type="button">로그아웃</button>
+      </div>
+    </section>
+  </div>
+</div>
 
-    <div class="cam-actions" id="cam-actions">
-      <button class="cam-btn ghost" id="qr-retake" type="button" hidden>다시 촬영</button>
-      <button class="cam-btn shutter" id="qr-shutter" type="button" aria-label="촬영"></button>
-      <button class="cam-btn primary" id="qr-submit" type="button" hidden>제출</button>
+<!-- 멘토 관리센터: 확장 가능한 독립 팝업 -->
+<div class="modal-overlay admin-overlay" id="admin-modal" hidden>
+  <div class="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-dialog-title">
+    <header class="admin-dialog-head">
+      <div><p class="dialog-kicker">MENTOR SPACE</p><h2 class="dialog-title" id="admin-dialog-title">멘토 관리센터</h2></div>
+      <button class="dialog-close" id="admin-close" type="button" aria-label="관리센터 닫기">×</button>
+    </header>
+    <div class="admin-tabs" role="tablist" aria-label="관리 기능">
+      <button class="admin-tab active" id="admin-tab-mentees" role="tab" aria-selected="true" aria-controls="admin-panel-mentees" data-admin-tab="mentees" type="button">멘티 관리</button>
+      <button class="admin-tab" id="admin-tab-assign" role="tab" aria-selected="false" aria-controls="admin-panel-assign" data-admin-tab="assign" type="button">과제 만들기</button>
+      <button class="admin-tab" id="admin-tab-results" role="tab" aria-selected="false" aria-controls="admin-panel-results" data-admin-tab="results" type="button">답안·성적</button>
+    </div>
+    <div class="admin-dialog-body">
+      <section class="admin-panel" id="admin-panel-mentees" role="tabpanel" aria-labelledby="admin-tab-mentees">
+        <div class="admin-panel-intro"><h3>멘티 관리</h3><p>이름과 생일로 멘티를 등록하고 계정을 관리해요.</p></div>
+        <form class="admin-form" id="mentee-form" novalidate>
+          <div class="admin-fields">
+            <label class="sr-only" for="mentee-name">멘티 이름</label>
+            <input class="admin-input" id="mentee-name" type="text" inputmode="text" placeholder="이름 2글자" maxlength="2" autocomplete="off">
+            <label class="sr-only" for="mentee-birth">멘티 생일</label>
+            <input class="admin-input" id="mentee-birth" type="text" inputmode="numeric" placeholder="생일 MMDD" maxlength="4" autocomplete="off">
+            <button class="admin-add" type="submit">등록</button>
+          </div>
+          <p class="admin-msg" id="admin-msg" role="status" aria-live="polite"></p>
+        </form>
+        <ul class="mentee-list" id="mentee-list" tabindex="-1" aria-label="등록된 멘티 목록"></ul>
+      </section>
+
+      <section class="admin-panel" id="admin-panel-assign" role="tabpanel" aria-labelledby="admin-tab-assign" hidden>
+        <div class="admin-panel-intro"><h3>과제 만들기</h3><p>학생과 과제 정보를 입력해 QR 과제 흐름을 준비합니다.</p></div>
+        <form class="task-form" id="task-form" novalidate>
+          <label class="form-label" for="task-mentee">멘티</label>
+          <select class="admin-select" id="task-mentee"><option value="">멘티를 선택해주세요</option></select>
+          <label class="form-label" for="task-title">과제명</label>
+          <input class="admin-input full" id="task-title" type="text" maxlength="120" placeholder="예: 일차방정식 연습">
+          <div class="task-form-grid">
+            <div><label class="form-label" for="task-due">마감일</label><input class="admin-input full" id="task-due" type="date"></div>
+            <div><label class="form-label" for="task-count">문항 수</label><input class="admin-input full" id="task-count" type="number" inputmode="numeric" min="1" max="50" value="20"></div>
+          </div>
+          <p class="task-form-note" id="task-form-note">과제 저장과 QR 발급은 아직 연결되지 않았습니다.</p>
+          <button class="admin-add task-submit" id="task-assign" type="submit" aria-describedby="task-form-note" disabled>과제 만들기</button>
+        </form>
+      </section>
+
+      <section class="admin-panel" id="admin-panel-results" role="tabpanel" aria-labelledby="admin-tab-results" hidden>
+        <div class="admin-panel-intro"><h3>답안·성적 확인</h3><p>멘티를 선택하면 과제별 답안과 제출 상태를 확인할 수 있어요.</p></div>
+        <label class="form-label" for="results-mentee">멘티</label>
+        <select class="admin-select" id="results-mentee"><option value="">멘티를 선택해주세요</option></select>
+        <div class="results-list" id="results-list" aria-live="polite"></div>
+      </section>
     </div>
   </div>
 </div>
 
-<!-- 답안 코드 직접 입력 (QR과 같은 과제 그룹의 대안 방법) -->
-<div class="modal-overlay" id="manual-modal" hidden>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="manual-title">
-    <p class="modal-text" id="manual-title">답안 코드 직접 입력</p>
-    <input class="manual-input" id="manual-code" type="text" inputmode="text"
-           placeholder="답안 코드" autocomplete="off" aria-label="답안 코드">
-    <p class="modal-sub" id="manual-msg" role="alert"></p>
+<!-- 첫 실행 설치 안내: PWA 설치 프롬프트 또는 플랫폼별 수동 설치 단계를 제공합니다. -->
+<div class="modal-overlay pwa-guide-overlay" id="pwa-guide-modal" hidden>
+  <section class="pwa-guide-card" role="dialog" aria-modal="true" aria-labelledby="pwa-guide-title" aria-describedby="pwa-guide-description pwa-guide-steps">
+    <header class="pwa-guide-head">
+      <div>
+        <p class="dialog-kicker">STUDING APP</p>
+        <h2 class="dialog-title" id="pwa-guide-title">앱처럼 설치하기</h2>
+      </div>
+      <button class="dialog-close" id="pwa-guide-close" type="button" aria-label="설치 안내 닫기">×</button>
+    </header>
+    <p class="pwa-guide-description" id="pwa-guide-description">홈 화면에 추가하면 앱 아이콘으로 빠르게 열 수 있어요.</p>
+    <ol class="pwa-guide-steps" id="pwa-guide-steps"></ol>
+    <p class="pwa-guide-note" id="pwa-guide-note" role="status" aria-live="polite"></p>
+    <button class="pwa-install-button" id="pwa-install-button" type="button" hidden>앱 설치하기</button>
+    <button class="pwa-guide-dismiss" id="pwa-guide-dismiss" type="button">나중에 둘러보기</button>
+  </section>
+</div>
+
+<!-- QR 카메라 팝업: 인식 실패/권한 차단 시에만 고유 코드 입력 화면으로 전환 -->
+<div class="modal-overlay qr-overlay" id="qr-modal" hidden>
+  <div class="qr-dialog" role="dialog" aria-modal="true" aria-labelledby="qr-title">
+    <header class="qr-head">
+      <h2 class="qr-title" id="qr-title">과제 QR 스캔</h2>
+      <button class="dialog-close" id="qr-close" type="button" aria-label="QR 스캔 닫기">×</button>
+    </header>
+    <section class="qr-camera-panel" id="qr-camera-panel">
+      <div class="qr-stage" id="qr-stage">
+        <video id="qr-video" playsinline muted hidden aria-label="과제 QR을 비추는 카메라 화면"></video>
+        <div class="qr-placeholder" id="qr-placeholder" aria-hidden="true"></div>
+        <div class="qr-reticle" aria-hidden="true"></div>
+      </div>
+      <p class="qr-camera-message" id="qr-camera-message" role="status" aria-live="polite">카메라를 여는 중…</p>
+    </section>
+    <section class="qr-manual-panel" id="qr-manual-panel" hidden>
+      <p class="qr-manual-intro">카메라를 사용할 수 없어요. QR 코드에 담긴 과제 고유 코드를 입력해주세요.</p>
+      <form class="qr-code-form" id="qr-code-form" novalidate>
+        <label class="form-label" for="qr-code-input">과제 고유 코드</label>
+        <div class="qr-code-row">
+          <input class="admin-input full" id="qr-code-input" type="text" inputmode="text" autocomplete="off" placeholder="QR 코드의 고유 코드">
+          <button class="admin-add" type="submit">과제 확인</button>
+        </div>
+      </form>
+      <p class="qr-message" id="qr-message" role="status" aria-live="polite"></p>
+      <button class="qr-retry" id="qr-retry" type="button">카메라 다시 시도</button>
+    </section>
+  </div>
+</div>
+
+<!-- 유효한 과제 코드 확인 후에만 답안 선택창을 엽니다. -->
+<div class="modal-overlay answer-overlay" id="answer-modal" hidden>
+  <div class="answer-dialog" role="dialog" aria-modal="true" aria-labelledby="answer-title">
+    <header class="answer-head">
+      <div><p class="dialog-kicker">ANSWER SHEET</p><h2 class="dialog-title" id="answer-title">답안 입력</h2></div>
+      <button class="dialog-close" id="answer-close" type="button" aria-label="답안 입력 닫기">×</button>
+    </header>
+    <p class="answer-description" id="answer-description">확인된 과제의 문항별 답을 선택해주세요.</p>
+    <p class="answer-message" id="answer-message" role="status" aria-live="polite"></p>
+    <div class="answer-list" id="answer-list"></div>
+    <footer class="answer-footer">
+      <button class="modal-btn cancel" id="answer-cancel" type="button">닫기</button>
+      <button class="modal-btn confirm" id="answer-save" type="button" hidden disabled>답안 저장</button>
+    </footer>
+  </div>
+</div>
+
+<!-- 멘티 삭제 확인 -->
+<div class="modal-overlay" id="delete-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <p class="modal-text" id="delete-modal-title">멘티를 비활성화할까요?</p>
+    <p class="modal-sub" id="delete-modal-name"></p>
+    <p class="modal-sub error" id="delete-error" role="alert" aria-live="polite"></p>
     <div class="modal-actions">
-      <button class="modal-btn cancel" id="manual-cancel" type="button">취소</button>
-      <button class="modal-btn confirm" id="manual-submit" type="button">제출</button>
+      <button class="modal-btn cancel" id="delete-cancel" type="button">취소</button>
+      <button class="modal-btn confirm danger" id="delete-confirm" type="button">비활성화</button>
     </div>
   </div>
 </div>
 
-<!-- 로그아웃 확인 모달 -->
-<div class="modal-overlay" id="logout-modal" hidden>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="logout-modal-text">
-    <p class="modal-text" id="logout-modal-text">정말로 로그아웃 할건가요?</p>
-    <div class="modal-actions">
-      <button class="modal-btn cancel" id="logout-cancel" type="button">취소</button>
-      <button class="modal-btn confirm" id="logout-confirm" type="button">로그아웃</button>
-    </div>
-  </div>
-</div>
-
-<script src="app.js?v=6"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
