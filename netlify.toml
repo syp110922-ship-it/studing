@@ -1,0 +1,32 @@
+[build]
+  command = "node scripts/netlify-build.js"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# The app requests the camera for QR scanning and does not need other powerful browser APIs.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(self), microphone=(), geolocation=()"
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# Let browsers promptly check for updated worker code while preserving root scope.
+[[headers]]
+  for = "/service-worker.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+    Service-Worker-Allowed = "/"
+
+[[headers]]
+  for = "/pwa/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json; charset=utf-8"
+
+[[headers]]
+  for = "/pwa/icons/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"

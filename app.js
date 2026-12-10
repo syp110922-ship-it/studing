@@ -49,7 +49,8 @@
   function getSession() {
     try {
       var s = JSON.parse(localStorage.getItem(SESSION_KEY));
-      return (s && s.id && s.name && s.role) ? s : null;
+      return (s && s.id && s.name &&
+        (s.role === 'mentor' || s.role === 'mentee')) ? s : null;
     } catch (e) { return null; }
   }
   function setSession() {
@@ -76,19 +77,35 @@
     if (opts.headers) {
       Object.keys(opts.headers).forEach(function (k) { headers[k] = opts.headers[k]; });
     }
-    return fetch(SERVER.url + '/rest/v1/' + path, {
+    var controller = window.AbortController ? new AbortController() : null;
+    var timeoutId = controller ? setTimeout(function () { controller.abort(); }, 12000) : null;
+    var request = {
       method: opts.method || 'GET',
       headers: headers,
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
-    }).then(function (res) {
-      if (!res.ok) {
-        var err = new Error('HTTP ' + res.status);
-        err.status = res.status;
-        return res.text().then(function () { throw err; });
-      }
-      if (res.status === 204) return null;
-      return res.json();
-    });
+    };
+    if (controller) request.signal = controller.signal;
+    return fetch(SERVER.url + '/rest/v1/' + path, request)
+      .then(function (res) {
+        if (!res.ok) {
+          var err = new Error('HTTP ' + res.status);
+          err.status = res.status;
+          return res.text().then(function () { throw err; });
+        }
+        if (res.status === 204) return null;
+        return res.json();
+      })
+      .catch(function (err) {
+        if (err && err.name === 'AbortError') throw new Error('요청 시간이 초과됐어요.');
+        throw err;
+      })
+      .then(function (result) {
+        if (timeoutId) clearTimeout(timeoutId);
+        return result;
+      }, function (err) {
+        if (timeoutId) clearTimeout(timeoutId);
+        throw err;
+      });
   }
 
   var ServerAPI = {
@@ -98,6 +115,17 @@
         '&name=eq.' + encodeURIComponent(name) +
         '&birth=eq.' + encodeURIComponent(birth) +
         '&active=eq.true');
+    },
+    findAccountRecord: function (name, birth) {
+      return rest('accounts?select=id,name,birth,role,active,created_by' +
+        '&name=eq.' + encodeURIComponent(name) +
+        '&birth=eq.' + encodeURIComponent(birth));
+    },
+    reactivateMentee: function (id, mentorId) {
+      return rest('accounts?id=eq.' + encodeURIComponent(id), {
+        method: 'PATCH',
+        body: { active: true, created_by: mentorId }
+      });
     },
     /* 관리자(멘토): 멘티 등록 */
     addMentee: function (name, birth, mentorId) {
@@ -114,9 +142,9 @@
         body: { active: false }
       });
     },
-    listMentees: function () {
-      return rest('accounts?select=id,name,birth' +
-        '&role=eq.mentee&active=eq.true&order=name.asc');
+    listMentees: function (mentorId) {
+      return rest('accounts?select=id,name,birth,created_by' +
+        '&role=eq.mentee&active=eq.true&created_by=eq.' + encodeURIComponent(mentorId) + '&order=name.asc');
     },
     /* 사용자별 진도 */
     getProgress: function (accountId) {
@@ -131,55 +159,216 @@
     }
   };
 
-  /* ================= 스플래시 ================= */
+  /* ================= 스플래시 · PWA 설치 안내 ================= */
+  var splashHasContinued = false;
+  var pwaInstallPrompt = null;
+  var pwaGuideModal = document.getElementById('pwa-guide-modal');
+  var pwaGuideSteps = document.getElementById('pwa-guide-steps');
+  var pwaGuideNote = document.getElementById('pwa-guide-note');
+  var pwaInstallButton = document.getElementById('pwa-install-button');
+  var pwaGuideClose = document.getElementById('pwa-guide-close');
+  var pwaGuideDismiss = document.getElementById('pwa-guide-dismiss');
+  var pwaGuideOpenButton = document.getElementById('pwa-guide-open');
+  var pwaGuideReturnFocus = null;
+  var PWA_GUIDE_SEEN_KEY = 'studing_pwa_install_guide_seen_v1';
+
   function leaveSplash() {
+    if (splashHasContinued) return;
+    splashHasContinued = true;
     var session = getSession();
     if (session) restoreSession(session);
-    else show('login');
+    else {
+      show('login');
+      window.setTimeout(function () { nameInput.focus(); }, 0);
+    }
   }
 
-  var splashTimer = null;
-  if (!window.__HOLD_SPLASH) {
-    splashTimer = setTimeout(leaveSplash, 2200);
+  function isStandalonePwa() {
+    var mode = window.matchMedia && (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: minimal-ui)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches
+    );
+    return !!mode || navigator.standalone === true;
   }
-  screens.splash.addEventListener('click', function () {
-    clearTimeout(splashTimer);
-    leaveSplash();
+
+  function hasSeenPwaGuide() {
+    try { return localStorage.getItem(PWA_GUIDE_SEEN_KEY) === '1'; }
+    catch (error) { return false; }
+  }
+
+  function markPwaGuideSeen() {
+    try { localStorage.setItem(PWA_GUIDE_SEEN_KEY, '1'); }
+    catch (error) { /* continue even if storage is unavailable */ }
+  }
+
+  function pwaInstallSteps() {
+    var ua = navigator.userAgent || '';
+    var isIOS = /iPhone|iPad|iPod/i.test(ua) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var isAndroid = /Android/i.test(ua);
+    if (window.isSecureContext === false) return [
+      '설치하려면 HTTPS 보안 연결로 이 페이지를 열어야 합니다.',
+      '배포 주소가 HTTPS인지 확인한 뒤 브라우저 메뉴에서 앱 설치를 선택하세요.'
+    ];
+    if (isIOS) return [
+      'Safari에서 이 페이지를 열고 공유 버튼을 눌러주세요.',
+      '“홈 화면에 추가”를 선택하세요. “웹 앱으로 열기”가 보이면 켜고 오른쪽 위 “추가”를 눌러주세요.',
+      '홈 화면의 STUDING 아이콘을 눌러 실행하세요.'
+    ];
+    if (isAndroid) return [
+      'Chrome에서 이 페이지를 열고 오른쪽 위 메뉴(⋮)를 눌러주세요.',
+      '“앱 설치” 또는 “홈 화면에 추가”를 선택하세요.',
+      '팝업이 뜨면 “설치”를 눌러주세요.',
+      '홈 화면의 STUDING 아이콘을 눌러 실행하세요.'
+    ];
+    return [
+      pwaInstallPrompt ? '아래 “앱 설치하기”를 누르세요.' : '주소창의 설치 아이콘 또는 브라우저 메뉴에서 “STUDING 설치”를 선택하세요.',
+      '설치 확인 창에서 설치를 완료하세요.',
+      '설치 후 앱 목록이나 작업 표시줄에서 STUDING을 실행할 수 있어요.'
+    ];
+  }
+
+  function updatePwaGuide() {
+    if (pwaGuideSteps) {
+      while (pwaGuideSteps.firstChild) pwaGuideSteps.removeChild(pwaGuideSteps.firstChild);
+      pwaInstallSteps().forEach(function (text) {
+        var item = document.createElement('li');
+        item.textContent = text;
+        pwaGuideSteps.appendChild(item);
+      });
+    }
+    if (pwaInstallButton) pwaInstallButton.hidden = !pwaInstallPrompt;
+    if (pwaGuideOpenButton) pwaGuideOpenButton.hidden = isStandalonePwa();
+    if (pwaGuideNote) pwaGuideNote.textContent = pwaInstallPrompt
+      ? '이 브라우저에서 바로 설치할 수 있습니다.'
+      : '브라우저 또는 운영체제 버전에 따라 메뉴 이름이 다를 수 있습니다.';
+  }
+
+  function openPwaGuide(returnFocus) {
+    if (!pwaGuideModal) return;
+    pwaGuideReturnFocus = returnFocus || null;
+    updatePwaGuide();
+    pwaGuideModal.hidden = false;
+    if (pwaInstallButton && !pwaInstallButton.hidden) pwaInstallButton.focus();
+    else if (pwaGuideDismiss) pwaGuideDismiss.focus();
+  }
+
+  function closePwaGuide() {
+    if (pwaGuideModal) pwaGuideModal.hidden = true;
+    markPwaGuideSeen();
+    if (splashHasContinued) {
+      if (pwaGuideReturnFocus && document.contains(pwaGuideReturnFocus)) pwaGuideReturnFocus.focus();
+    } else {
+      leaveSplash();
+    }
+    pwaGuideReturnFocus = null;
+  }
+
+  function showPwaGuideIfNeeded() {
+    if (!pwaGuideModal || isStandalonePwa() || hasSeenPwaGuide()) {
+      leaveSplash();
+      return;
+    }
+    openPwaGuide(null);
+  }
+
+  window.addEventListener('beforeinstallprompt', function (event) {
+    event.preventDefault();
+    pwaInstallPrompt = event;
+    updatePwaGuide();
   });
+  window.addEventListener('appinstalled', function () {
+    pwaInstallPrompt = null;
+    markPwaGuideSeen();
+    updatePwaGuide();
+    if (pwaGuideModal && !pwaGuideModal.hidden) closePwaGuide();
+  });
+  if (pwaInstallButton) pwaInstallButton.addEventListener('click', function () {
+    if (!pwaInstallPrompt) return;
+    var installEvent = pwaInstallPrompt;
+    pwaInstallPrompt = null;
+    updatePwaGuide();
+    try {
+      installEvent.prompt();
+      Promise.resolve(installEvent.userChoice).then(function (choice) {
+        if (choice && choice.outcome === 'accepted') closePwaGuide();
+        else if (pwaGuideNote) pwaGuideNote.textContent = '설치를 취소했어요. 위 안내에 따라 브라우저 메뉴에서 나중에 설치할 수 있습니다.';
+      }).catch(function () {
+        if (pwaGuideNote) pwaGuideNote.textContent = '브라우저 메뉴의 “앱 설치”에서 설치를 이어갈 수 있습니다.';
+      });
+    } catch (error) {
+      if (pwaGuideNote) pwaGuideNote.textContent = '브라우저 메뉴의 “앱 설치”에서 설치를 이어갈 수 있습니다.';
+    }
+  });
+  if (pwaGuideClose) pwaGuideClose.addEventListener('click', closePwaGuide);
+  if (pwaGuideDismiss) pwaGuideDismiss.addEventListener('click', closePwaGuide);
+  if (pwaGuideOpenButton) pwaGuideOpenButton.addEventListener('click', function () {
+    if (!isStandalonePwa()) openPwaGuide(pwaGuideOpenButton);
+  });
+  if (pwaGuideModal) pwaGuideModal.addEventListener('click', function (event) {
+    if (event.target === pwaGuideModal) closePwaGuide();
+  });
+
+  updatePwaGuide();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./service-worker.js', { scope: './' }).catch(function (error) {
+        if (window.console && console.warn) console.warn('PWA service worker registration failed:', error);
+      });
+    });
+  }
 
   /* ================= 로그인 ================= */
   var form = document.getElementById('login-form');
   var nameInput = document.getElementById('name-input');
   var birthInput = document.getElementById('birth-input');
   var help = document.getElementById('login-help');
-  var helpHTML = help ? help.innerHTML : '';
 
-  function fail(msg) {
+  function fail(msg, target) {
     if (!help) return;
     help.textContent = msg;
     help.classList.add('error');
+    if (target) target.setAttribute('aria-invalid', 'true');
     form.classList.remove('shake');
     void form.offsetWidth; /* reflow로 shake 재실행 */
     form.classList.add('shake');
   }
 
+  var loginBusy = false;
   function setBusy(busy) {
+    loginBusy = busy;
     var btn = form.querySelector('.submit-btn');
-    if (btn) btn.disabled = busy;
+    if (btn) {
+      btn.disabled = busy;
+      btn.setAttribute('aria-busy', busy ? 'true' : 'false');
+      var label = btn.querySelector('span');
+      if (label) label.textContent = busy ? '확인 중…' : '로그인';
+    }
+  }
+
+  function isValidBirth(value) {
+    if (!/^\d{4}$/.test(value)) return false;
+    var month = Number(value.slice(0, 2));
+    var day = Number(value.slice(2, 4));
+    var maxDay = new Date(Date.UTC(2000, month, 0)).getUTCDate();
+    return month >= 1 && month <= 12 && day >= 1 && day <= maxDay;
   }
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
+    if (loginBusy) return;
     var name = (nameInput.value || '').trim();
-    var birth = (birthInput.value || '').replace(/\D/g, '');
+    var birth = (birthInput.value || '').replace(/\D/g, '').slice(0, 4);
 
     if (Array.from(name).length !== 2) {
-      fail('이름은 2글자로 입력해주세요.');
+      fail('이름을 두 글자로 입력해주세요.', nameInput);
       nameInput.focus();
       return;
     }
-    if (birth.length !== 4) {
-      fail('생일은 숫자 4자리로 입력해주세요.');
+    if (!isValidBirth(birth)) {
+      fail('생일을 올바른 월일 4자리로 입력해주세요. 예: 0315', birthInput);
       birthInput.focus();
       return;
     }
@@ -187,12 +376,24 @@
     setBusy(true);
     ServerAPI.findAccount(name, birth)
       .then(function (rows) {
-        setBusy(false);
-        if (!rows || !rows.length) {
-          fail('등록되지 않은 계정이에요. 관리자에게 등록을 요청해주세요.');
+        if (!Array.isArray(rows) || !rows.length) {
+          setBusy(false);
+          fail('등록된 계정을 찾지 못했어요. 멘토에게 계정 등록을 요청해주세요.');
+          return;
+        }
+        if (rows.length > 1) {
+          setBusy(false);
+          fail('같은 정보의 계정이 여러 개예요. 멘토에게 확인을 요청해주세요.');
           return;
         }
         var acc = rows[0];
+        if (!acc || !acc.id || !acc.name ||
+            (acc.role !== 'mentor' && acc.role !== 'mentee')) {
+          setBusy(false);
+          fail('계정 정보를 확인할 수 없어요. 멘토에게 확인을 요청해주세요.');
+          return;
+        }
+        setBusy(false);
         state.id = acc.id;
         state.name = acc.name;
         state.birth = acc.birth;
@@ -203,6 +404,8 @@
         loadProgress(function () { renderAssignments(); });
         showTab('home');
         show('home');
+        var greeting = document.getElementById('hero-greet');
+        if (greeting) greeting.focus();
       })
       .catch(function () {
         setBusy(false);
@@ -212,9 +415,10 @@
 
   [nameInput, birthInput].forEach(function (el) {
     el.addEventListener('input', function () {
+      el.removeAttribute('aria-invalid');
       if (help && help.classList.contains('error')) {
         help.classList.remove('error');
-        help.innerHTML = helpHTML;
+        help.textContent = '';
       }
     });
   });
@@ -239,6 +443,8 @@
     loadProgress(function () { renderAssignments(); });
     showTab('home');
     show('home');
+    var greeting = document.getElementById('hero-greet');
+    if (greeting) greeting.focus();
   }
 
   /* ================= 사용자 정보 반영 ================= */
@@ -255,12 +461,14 @@
   }
 
   /* ================= 권한 UI (멘토/멘티) ================= */
-  var adminBlock = document.getElementById('admin-block');
+  var adminOpen = document.getElementById('admin-open');
   var roleBadge = document.getElementById('role-badge');
   var menteeList = document.getElementById('mentee-list');
+  var mentees = [];
 
   function clearMenteeList() {
     if (menteeList) menteeList.innerHTML = '';
+    refreshMenteeSelectors();
   }
 
   function applyRoleUI() {
@@ -269,59 +477,116 @@
       roleBadge.hidden = false;
       roleBadge.textContent = isMentor ? '멘토' : '멘티';
     }
-    if (adminBlock) {
-      adminBlock.hidden = !isMentor;
-      if (isMentor) loadMentees();
-      else clearMenteeList();
+    if (adminOpen) adminOpen.hidden = !isMentor;
+    if (isMentor) loadMentees();
+    else {
+      clearMenteeList();
+      mentees = [];
     }
   }
 
   /* ================= 진도 (서버 저장) ================= */
   var notifSwitch = document.getElementById('notif-switch');
 
-  var answerSubmitted = null; /* 답안 제출 시각 (progress.answerSubmitted) */
-
-  function currentProgressData() {
-    return {
-      assignments: assignments,
-      notify: notifSwitch ? notifSwitch.getAttribute('aria-checked') === 'true' : true,
-      answerSubmitted: answerSubmitted
-    };
+  var progressSaveVersion = 0;
+  var progressLoadVersion = 0;
+  var progressSnapshot = {};
+  var submittedAnswers = [];
+  var activeTask = null;
+  var answerSelections = {};
+  var answerReadOnly = false;
+  function setSyncStatus(message) {
+    var el = document.getElementById('sync-status');
+    if (!el) return;
+    el.textContent = message || '';
+    el.hidden = !message;
   }
 
-  function showCtaStatus() {
-    var el = document.getElementById('cta-status');
-    if (el) el.hidden = !answerSubmitted;
+  var LOCAL_LEARNING_KEY = 'studing_learning_v1';
+  function readLocalLearning(accountId) {
+    try {
+      var all = JSON.parse(localStorage.getItem(LOCAL_LEARNING_KEY) || '{}');
+      var record = all && all[accountId];
+      return {
+        tasks: normalizeTasks(record && record.tasks),
+        answers: normalizeAnswers(record && record.answers)
+      };
+    } catch (e) { return { tasks: [], answers: [] }; }
+  }
+
+  function writeLocalLearning(accountId, record) {
+    if (!accountId) throw new Error('계정이 선택되지 않았어요.');
+    var all = {};
+    try {
+      var saved = JSON.parse(localStorage.getItem(LOCAL_LEARNING_KEY) || '{}');
+      if (saved && typeof saved === 'object' && !Array.isArray(saved)) all = saved;
+    } catch (e) { all = {}; }
+    all[accountId] = {
+      tasks: normalizeTasks(record.tasks),
+      answers: normalizeAnswers(record.answers)
+    };
+    localStorage.setItem(LOCAL_LEARNING_KEY, JSON.stringify(all));
+  }
+
+  function currentProgressData() {
+    var data = Object.assign({}, progressSnapshot);
+    delete data.assignments; /* task records use the dedicated assignment store */
+    delete data.answerSubmitted; /* do not restore the legacy completion shortcut */
+    delete data.assignedTasks;
+    delete data.answers;
+    data.notify = notifSwitch ? notifSwitch.getAttribute('aria-checked') === 'true' : true;
+    return data;
   }
 
   function loadProgress(done) {
     if (!state.id) { if (done) done(); return; }
-    ServerAPI.getProgress(state.id)
+    var accountId = state.id;
+    var version = ++progressLoadVersion;
+    var localLearning = readLocalLearning(accountId);
+    assignments = localLearning.tasks;
+    submittedAnswers = localLearning.answers;
+    renderAssignments();
+    setSyncStatus('학습 정보를 불러오는 중…');
+    if (notifSwitch) notifSwitch.disabled = true;
+    ServerAPI.getProgress(accountId)
       .then(function (rows) {
+        if (version !== progressLoadVersion || state.id !== accountId) return;
         var data = rows && rows[0] && rows[0].data;
-        if (data && data.assignments && data.assignments.length) {
-          assignments = data.assignments;
+        progressSnapshot = data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+        if (typeof progressSnapshot.notify === 'boolean' && notifSwitch) {
+          notifSwitch.setAttribute('aria-checked', progressSnapshot.notify ? 'true' : 'false');
+        } else if (notifSwitch) {
+          notifSwitch.setAttribute('aria-checked', 'true');
         }
-        if (data && typeof data.notify === 'boolean' && notifSwitch) {
-          notifSwitch.setAttribute('aria-checked', data.notify ? 'true' : 'false');
-        }
-        if (data && data.answerSubmitted) {
-          answerSubmitted = data.answerSubmitted;
-          showCtaStatus();
-        }
-        if (!data) {
-          /* 최초 방문: 기본 자료(로컬 index의 기록)를 서버에 저장 */
-          return ServerAPI.putProgress(state.id, currentProgressData());
+        if (!data) return ServerAPI.putProgress(accountId, currentProgressData());
+      })
+      .then(function () {
+        if (version === progressLoadVersion && state.id === accountId) setSyncStatus('');
+      }, function () {
+        if (version === progressLoadVersion && state.id === accountId) {
+          setSyncStatus('학습 정보를 불러오지 못했어요. 연결을 확인해주세요.');
         }
       })
-      .catch(function () { /* 서버 불가 시 기본 자료로 진행 (안정성) */ })
-      .then(function () { if (done) done(); });
+      .then(function () {
+        if (version !== progressLoadVersion || state.id !== accountId) return;
+        if (notifSwitch) notifSwitch.disabled = false;
+        if (done) done();
+      });
   }
 
   function saveProgress() {
-    if (!state.id) return;
-    ServerAPI.putProgress(state.id, currentProgressData())
-      .catch(function () { /* 실패해도 UI는 계속 동작, 다음 변경 시 재시도 */ });
+    if (!state.id) return Promise.reject(new Error('로그인 후 저장할 수 있어요.'));
+    var version = ++progressSaveVersion;
+    setSyncStatus('변경사항을 저장하는 중…');
+    return ServerAPI.putProgress(state.id, currentProgressData())
+      .then(function () {
+        if (version === progressSaveVersion) setSyncStatus('');
+        return true;
+      })
+      .catch(function (err) {
+        if (version === progressSaveVersion) setSyncStatus('변경사항을 저장하지 못했어요. 연결을 확인하고 다시 시도해주세요.');
+        throw err;
+      });
   }
 
   /* ================= 관리자 기능: 멘티 등록/삭제 ================= */
@@ -329,6 +594,7 @@
   var menteeName = document.getElementById('mentee-name');
   var menteeBirth = document.getElementById('mentee-birth');
   var adminMsg = document.getElementById('admin-msg');
+  var adminBusy = false;
 
   function setAdminMsg(text, kind) {
     if (!adminMsg) return;
@@ -337,9 +603,26 @@
     if (kind) adminMsg.classList.add(kind);
   }
 
+  function populateMenteeSelect(select) {
+    if (!select) return;
+    var selected = select.value;
+    select.innerHTML = '<option value="">멘티를 선택해주세요</option>' + mentees.map(function (m) {
+      return '<option value="' + escapeHTML(String(m.id)) + '">' + escapeHTML(String(m.name || '이름 없음')) + ' · ' + escapeHTML(formatBirth(String(m.birth || ''))) + '</option>';
+    }).join('');
+    if (mentees.some(function (m) { return String(m.id) === selected; })) select.value = selected;
+    else if (mentees.length) select.value = String(mentees[0].id);
+  }
+
+  function refreshMenteeSelectors() {
+    populateMenteeSelect(document.getElementById('results-mentee'));
+    populateMenteeSelect(document.getElementById('task-mentee'));
+  }
+
   function renderMenteeList(rows) {
+    mentees = Array.isArray(rows) ? rows.filter(function (m) { return m && m.id; }) : [];
+    refreshMenteeSelectors();
     if (!menteeList) return;
-    if (!rows) {
+    if (!Array.isArray(rows)) {
       menteeList.innerHTML = '<li class="mentee-empty">서버에 연결할 수 없어요.</li>';
       return;
     }
@@ -348,43 +631,70 @@
       return;
     }
     menteeList.innerHTML = rows.map(function (m) {
-      return '<li class="mentee-row" data-id="' + m.id + '">' +
+      var safeId = escapeHTML(String(m.id));
+      var safeName = escapeHTML(String(m.name || '이름 없음'));
+      return '<li class="mentee-row" data-id="' + safeId + '">' +
         '<span class="mentee-info">' +
-          '<span class="mentee-name">' + escapeHTML(m.name) + '</span>' +
-          '<span class="mentee-birth">' + escapeHTML(formatBirth(m.birth)) + '</span>' +
+          '<span class="mentee-name">' + safeName + '</span>' +
+          '<span class="mentee-birth">' + escapeHTML(formatBirth(String(m.birth || ''))) + '</span>' +
         '</span>' +
-        '<button class="mentee-del" type="button" data-del="' + m.id + '" aria-label="삭제">삭제</button>' +
+        '<button class="mentee-del" type="button" data-del="' + safeId + '" aria-label="' + safeName + ' 비활성화">비활성화</button>' +
       '</li>';
     }).join('');
   }
 
   function loadMentees() {
-    ServerAPI.listMentees()
-      .then(renderMenteeList)
-      .catch(function () { renderMenteeList(null); });
+    var mentorId = state.id;
+    if (!mentorId || state.role !== 'mentor') { renderMenteeList([]); return; }
+    ServerAPI.listMentees(mentorId)
+      .then(function (rows) { if (state.id === mentorId) renderMenteeList(rows); })
+      .catch(function () { if (state.id === mentorId) renderMenteeList(null); });
   }
 
   if (menteeForm) {
     menteeForm.addEventListener('submit', function (e) {
       e.preventDefault();
+      if (adminBusy) return;
       var name = (menteeName.value || '').trim();
       var birth = (menteeBirth.value || '').replace(/\D/g, '');
 
-      if (Array.from(name).length !== 2 || birth.length !== 4) {
-        setAdminMsg('이름 2글자, 생일 숫자 4자리로 입력해주세요.', 'error');
+      if (Array.from(name).length !== 2 || !isValidBirth(birth)) {
+        setAdminMsg('이름 2글자, 올바른 생일(MMDD)을 입력해주세요.', 'error');
         return;
       }
+      adminBusy = true;
+      var addButton = menteeForm.querySelector('[type="submit"]');
+      if (addButton) { addButton.disabled = true; addButton.textContent = '등록 중…'; }
       setAdminMsg('등록 중…');
-      ServerAPI.addMentee(name, birth, state.id)
-        .then(function () {
-          setAdminMsg('멘티로 등록했어요!', 'ok');
+      ServerAPI.findAccountRecord(name, birth)
+        .then(function (rows) {
+          if (!Array.isArray(rows)) throw new Error('invalid-response');
+          if (rows.length > 1) throw new Error('ambiguous-account');
+          if (rows.length === 1) {
+            var existing = rows[0];
+            if (existing.active) throw new Error('already-active');
+            if (existing.role !== 'mentee') throw new Error('not-a-mentee');
+            if (existing.created_by && existing.created_by !== state.id) throw new Error('different-mentor');
+            return ServerAPI.reactivateMentee(existing.id, state.id).then(function () { return 'reactivated'; });
+          }
+          return ServerAPI.addMentee(name, birth, state.id).then(function () { return 'created'; });
+        })
+        .then(function (result) {
+          setAdminMsg(result === 'reactivated' ? '기존 멘티 계정을 다시 활성화했어요.' : '멘티로 등록했어요!', 'ok');
           menteeName.value = '';
           menteeBirth.value = '';
           loadMentees();
         })
         .catch(function (err) {
-          if (err && err.status === 409) setAdminMsg('이미 등록된 계정이에요.', 'error');
-          else setAdminMsg('서버에 연결할 수 없어요.', 'error');
+          if (err && err.message === 'already-active') setAdminMsg('이미 활성화된 멘티 계정이에요.', 'error');
+          else if (err && err.message === 'different-mentor') setAdminMsg('다른 멘토가 관리하던 계정이라 다시 연결할 수 없어요.', 'error');
+          else if (err && err.message === 'not-a-mentee') setAdminMsg('멘토 계정과 같은 정보예요. 다른 정보를 확인해주세요.', 'error');
+          else if (err && (err.status === 409 || err.message === 'ambiguous-account')) setAdminMsg('같은 이름과 생일의 계정이 여러 개예요. 관리자에게 확인해주세요.', 'error');
+          else setAdminMsg('등록하지 못했어요. 연결을 확인하고 다시 시도해주세요.', 'error');
+        })
+        .then(function () {
+          adminBusy = false;
+          if (addButton) { addButton.disabled = false; addButton.textContent = '등록'; }
         });
     });
 
@@ -397,241 +707,567 @@
     });
   }
 
+  var deleteModal = document.getElementById('delete-modal');
+  var deleteModalName = document.getElementById('delete-modal-name');
+  var deleteError = document.getElementById('delete-error');
+  var deleteCancel = document.getElementById('delete-cancel');
+  var deleteConfirm = document.getElementById('delete-confirm');
+  var deleteTarget = null;
+  var deleteTargetId = '';
+  var deleteReturnToAdmin = false;
+
+  function closeDeleteModal(restoreFocus) {
+    if (deleteModal) deleteModal.hidden = true;
+    if (deleteReturnToAdmin && adminModal) {
+      adminModal.hidden = false;
+      if (restoreFocus && deleteTarget && document.contains(deleteTarget)) deleteTarget.focus();
+      else if (menteeList) menteeList.focus();
+    } else if (restoreFocus && deleteTarget && document.contains(deleteTarget)) {
+      deleteTarget.focus();
+    }
+    deleteTarget = null;
+    deleteTargetId = '';
+    deleteReturnToAdmin = false;
+  }
+
   if (menteeList) {
     menteeList.addEventListener('click', function (e) {
       var btn = e.target.closest ? e.target.closest('[data-del]') : null;
       if (!btn) return;
-      var id = btn.getAttribute('data-del');
-      btn.disabled = true;
-      ServerAPI.removeMentee(id)
-        .then(function () { setAdminMsg('삭제했어요.'); loadMentees(); })
+      deleteTarget = btn;
+      deleteTargetId = btn.getAttribute('data-del') || '';
+      deleteReturnToAdmin = !!(adminModal && !adminModal.hidden);
+      if (deleteReturnToAdmin) adminModal.hidden = true;
+      var row = btn.closest ? btn.closest('.mentee-row') : btn.parentNode;
+      var nameEl = row && row.querySelector('.mentee-name');
+      var name = nameEl ? nameEl.textContent : '선택한 멘티';
+      if (deleteModalName) deleteModalName.textContent = name + ' 계정을 비활성화합니다. 기존 진도 기록은 유지됩니다.';
+      if (deleteError) deleteError.textContent = '';
+      if (deleteModal) deleteModal.hidden = false;
+      if (deleteCancel) deleteCancel.focus();
+    });
+  }
+
+  if (deleteCancel) deleteCancel.addEventListener('click', function () { closeDeleteModal(true); });
+  if (deleteModal) {
+    deleteModal.addEventListener('click', function (e) {
+      if (e.target === deleteModal) closeDeleteModal(true);
+    });
+  }
+  if (deleteConfirm) {
+    deleteConfirm.addEventListener('click', function () {
+      if (!deleteTargetId || deleteConfirm.disabled) return;
+      deleteConfirm.disabled = true;
+      deleteConfirm.textContent = '처리 중…';
+      if (deleteError) deleteError.textContent = '';
+      ServerAPI.removeMentee(encodeURIComponent(deleteTargetId))
+        .then(function () {
+          closeDeleteModal(false);
+          setAdminMsg('계정을 비활성화했어요.', 'ok');
+          loadMentees();
+          if (menteeList) menteeList.focus();
+        })
         .catch(function () {
-          btn.disabled = false;
-          setAdminMsg('서버에 연결할 수 없어요.', 'error');
+          if (deleteError) deleteError.textContent = '비활성화하지 못했어요. 연결을 확인하고 다시 시도해주세요.';
+        })
+        .then(function () {
+          deleteConfirm.disabled = false;
+          deleteConfirm.textContent = '비활성화';
         });
     });
   }
 
-  /* ================= 답안 제출 (QR 카메라 · 직접 입력) =================
-     같은 과제 그룹의 두 방법 — 제출 기록은 서버 progress에 저장 */
+  /* ================= 과제 · 답안 ================= */
+  var assignments = [];
+  var answerModal = document.getElementById('answer-modal');
+  var answerTitle = document.getElementById('answer-title');
+  var answerDescription = document.getElementById('answer-description');
+  var answerMessage = document.getElementById('answer-message');
+  var answerList = document.getElementById('answer-list');
+  var answerSave = document.getElementById('answer-save');
+  var answerClose = document.getElementById('answer-close');
+  var answerCancel = document.getElementById('answer-cancel');
+  var answerOpen = document.getElementById('answer-open');
   var qrModal = document.getElementById('qr-modal');
-  var qrVideo = document.getElementById('qr-video');
-  var qrShot = document.getElementById('qr-shot');
-  var qrMsg = document.getElementById('qr-msg');
-  var qrDone = document.getElementById('qr-done');
-  var qrShutter = document.getElementById('qr-shutter');
-  var qrRetake = document.getElementById('qr-retake');
-  var qrSubmitBtn = document.getElementById('qr-submit');
-  var qrStream = null;
-
-  function stopCamera() {
-    if (qrStream) {
-      qrStream.getTracks().forEach(function (t) { t.stop(); });
-      qrStream = null;
-    }
-    if (qrVideo) qrVideo.srcObject = null;
-  }
-
-  function setQrMsg(text) {
-    if (!qrMsg) return;
-    qrMsg.hidden = !text;
-    qrMsg.textContent = text || '';
-  }
-
-  function resetQrModal() {
-    if (qrShot) { qrShot.hidden = true; qrShot.removeAttribute('src'); }
-    if (qrVideo) qrVideo.hidden = false;
-    if (qrDone) qrDone.hidden = true;
-    if (qrShutter) qrShutter.hidden = false;
-    if (qrRetake) qrRetake.hidden = true;
-    if (qrSubmitBtn) qrSubmitBtn.hidden = true;
-    setQrMsg('');
-  }
-
-  function startCamera() {
-    resetQrModal();
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setQrMsg('이 환경에서는 카메라를 사용할 수 없어요. 보안 연결(https)에서 열어주세요.');
-      if (qrShutter) qrShutter.hidden = true;
-      return;
-    }
-    navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
-      audio: false
-    }).then(function (stream) {
-      if (!qrModal || qrModal.hidden) { /* 여는 도중 닫힌 경우 */
-        stream.getTracks().forEach(function (t) { t.stop(); });
-        return;
-      }
-      qrStream = stream;
-      qrVideo.srcObject = stream;
-      return qrVideo.play().catch(function () {});
-    }).catch(function (err) {
-      if (!qrModal || qrModal.hidden) return;
-      if (qrShutter) qrShutter.hidden = true;
-      if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
-        setQrMsg('카메라 권한이 거부되었어요. 주소창의 자물쇠 아이콘 → 카메라에서 허용해주세요.');
-      } else if (err && (err.name === 'NotFoundError' || err.name === 'OverconstrainedError')) {
-        setQrMsg('사용할 수 있는 카메라를 찾지 못했어요.');
-      } else {
-        setQrMsg('카메라를 켤 수 없어요. 잠시 후 다시 시도해주세요.');
-      }
-    });
-  }
-
-  function openQrModal() {
-    if (!qrModal) return;
-    qrModal.hidden = false;
-    startCamera(); /* 여기서 브라우저가 카메라 권한을 요청합니다 */
-  }
-
-  function closeQrModal() {
-    if (!qrModal || qrModal.hidden) return;
-    stopCamera();
-    qrModal.hidden = true;
-  }
-
-  function submitAnswer() {
-    answerSubmitted = Date.now();
-    saveProgress(); /* 서버 progress에 제출 기록 저장 */
-    showCtaStatus();
-  }
-
-  var qrBtn = document.getElementById('qr-btn');
-  if (qrBtn) qrBtn.addEventListener('click', openQrModal);
-
   var qrClose = document.getElementById('qr-close');
-  if (qrClose) qrClose.addEventListener('click', closeQrModal);
-  var qrDoneClose = document.getElementById('qr-done-close');
-  if (qrDoneClose) qrDoneClose.addEventListener('click', closeQrModal);
-  if (qrModal) {
-    qrModal.addEventListener('click', function (e) {
-      if (e.target === qrModal) closeQrModal(); /* 오버레이 클릭 = 닫기 */
+  var qrCameraPanel = document.getElementById('qr-camera-panel');
+  var qrManualPanel = document.getElementById('qr-manual-panel');
+  var qrCameraMessage = document.getElementById('qr-camera-message');
+  var qrVideo = document.getElementById('qr-video');
+  var qrPlaceholder = document.getElementById('qr-placeholder');
+  var qrCodeForm = document.getElementById('qr-code-form');
+  var qrCodeInput = document.getElementById('qr-code-input');
+  var qrMessage = document.getElementById('qr-message');
+  var qrRetry = document.getElementById('qr-retry');
+  var qrStream = null;
+  var qrDetector = null;
+  var qrScanInterval = null;
+  var qrScanRun = 0;
+  var qrScanBusy = false;
+  var qrTrigger = null;
+  var answerReturnToAdmin = false;
+  var answerReturnFocus = null;
+  var answerTrigger = null;
+
+  function normalizeTasks(items) {
+    if (!Array.isArray(items)) return [];
+    return items.filter(function (task) {
+      return task && typeof task.id === 'string' && typeof task.title === 'string';
+    }).map(function (task) {
+      return {
+        id: task.id.slice(0, 100),
+        qrToken: typeof task.qrToken === 'string' ? task.qrToken.slice(0, 100) : task.id.slice(0, 100),
+        title: task.title.slice(0, 120),
+        dueDate: typeof task.dueDate === 'string' ? task.dueDate.slice(0, 10) : '',
+        questionCount: Math.max(1, Math.min(50, parseInt(task.questionCount, 10) || 20)),
+        createdAt: typeof task.createdAt === 'string' ? task.createdAt : '',
+        createdBy: typeof task.createdBy === 'string' ? task.createdBy : ''
+      };
     });
   }
 
-  if (qrShutter) {
-    qrShutter.addEventListener('click', function () {
-      if (!qrVideo || !qrVideo.videoWidth) {
-        setQrMsg('카메라 준비 중이에요. 잠시만 기다려주세요.');
-        return;
-      }
-      try {
-        var canvas = document.createElement('canvas');
-        canvas.width = qrVideo.videoWidth;
-        canvas.height = qrVideo.videoHeight;
-        canvas.getContext('2d').drawImage(qrVideo, 0, 0);
-        qrShot.src = canvas.toDataURL('image/jpeg', 0.9);
-        qrShot.hidden = false;
-        qrVideo.hidden = true;
-        qrShutter.hidden = true;
-        if (qrRetake) qrRetake.hidden = false;
-        if (qrSubmitBtn) qrSubmitBtn.hidden = false;
-        setQrMsg('');
-      } catch (e) {
-        setQrMsg('촬영에 실패했어요. 다시 시도해주세요.');
-      }
+  function normalizeAnswers(items) {
+    if (!Array.isArray(items)) return [];
+    return items.filter(function (record) {
+      return record && typeof (record.assignmentId || record.taskId) === 'string' && Array.isArray(record.selectedAnswers);
+    }).map(function (record) {
+      var assignmentId = record.assignmentId || record.taskId;
+      return {
+        assignmentId: assignmentId,
+        taskId: assignmentId,
+        selectedAnswers: record.selectedAnswers.slice(0, 50).map(function (value) {
+          return /^[1-5]$/.test(String(value)) ? String(value) : '';
+        }),
+        status: record.status === 'submitted' ? 'submitted' : 'draft',
+        savedAt: typeof record.savedAt === 'string' ? record.savedAt : ''
+      };
     });
   }
 
-  if (qrRetake) {
-    qrRetake.addEventListener('click', function () {
-      if (qrShot) { qrShot.hidden = true; qrShot.removeAttribute('src'); }
-      if (qrVideo) qrVideo.hidden = false;
-      if (qrShutter) qrShutter.hidden = false;
-      qrRetake.hidden = true;
-      if (qrSubmitBtn) qrSubmitBtn.hidden = true;
-    });
+  function findAnswer(taskId, records) {
+    return (records || submittedAnswers).find(function (record) { return (record.assignmentId || record.taskId) === taskId; }) || null;
   }
 
-  if (qrSubmitBtn) {
-    qrSubmitBtn.addEventListener('click', function () {
-      stopCamera();
-      submitAnswer();
-      if (qrDone) qrDone.hidden = false;
-    });
+  function formatTaskDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return '마감일 미정';
+    var parts = value.split('-');
+    return Number(parts[1]) + '월 ' + Number(parts[2]) + '일 마감';
   }
 
-  /* ---- 답안 코드 직접 입력 (같은 그룹의 대안 방법) ---- */
-  var manualBtn = document.getElementById('manual-btn');
-  var manualModal = document.getElementById('manual-modal');
-  var manualCode = document.getElementById('manual-code');
-  var manualMsg = document.getElementById('manual-msg');
-  var manualCancel = document.getElementById('manual-cancel');
-  var manualSubmit = document.getElementById('manual-submit');
-
-  function closeManualModal() {
-    if (manualModal) manualModal.hidden = true;
-    if (manualMsg) manualMsg.textContent = '';
-  }
-
-  if (manualBtn && manualModal) {
-    manualBtn.addEventListener('click', function () {
-      manualModal.hidden = false;
-      if (manualCode) manualCode.value = '';
-      if (manualMsg) manualMsg.textContent = '';
-      if (manualCode) manualCode.focus();
-    });
-    if (manualCancel) manualCancel.addEventListener('click', closeManualModal);
-    manualModal.addEventListener('click', function (e) {
-      if (e.target === manualModal) closeManualModal();
-    });
-    if (manualSubmit) {
-      manualSubmit.addEventListener('click', function () {
-        var code = (manualCode.value || '').trim();
-        if (!code) {
-          if (manualMsg) manualMsg.textContent = '답안 코드를 입력해주세요.';
-          manualCode.focus();
-          return;
-        }
-        submitAnswer();
-        closeManualModal();
-      });
-    }
-    if (manualCode) {
-      manualCode.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') manualSubmit.click();
-      });
-    }
-  }
-
-  /* ================= 과제 데이터 (추후 채점 알고리즘 연동 지점) ================= */
-  var assignments = [
-    { id: 'a1', title: '사각형의 성질 TEST 03', due: '12월 9일',  status: '미제출',    dueToday: true },
-    { id: 'a2', title: '방정식의 풀이 TEST 02', due: '12월 13일', status: '미제출' },
-    { id: 'a3', title: '함수의 그래프 TEST 01', due: '12월 2일',  status: '제출 완료' },
-    { id: 'a4', title: '데이터의 분석 TEST 04', due: '11월 28일', status: '채점 전' }
-  ];
-
-  function rowHTML(a) {
-    var badge = a.dueToday ? '<span class="badge">오늘 마감</span>' : '';
-    return '<div class="list-row">' +
-             '<div class="row-main">' +
-               '<p class="row-title">' + escapeHTML(a.title) + '</p>' +
-               '<p class="row-sub">' + escapeHTML(a.due) + ' 마감 · ' + escapeHTML(a.status) + '</p>' +
-             '</div>' +
-             badge +
-           '</div>';
-  }
-
-  function emptyRowHTML() {
-    return '<div class="list-row"><p class="row-sub">아직 등록된 과제가 없습니다.</p></div>';
+  function taskCardHTML(task) {
+    var answer = findAnswer(task.id);
+    var status = answer && answer.status === 'submitted' ? '답안 저장됨' : '답안 입력';
+    return '<button class="task-card" type="button" data-open-task="' + escapeHTML(task.id) + '">' +
+      '<span><span class="task-card-title">' + escapeHTML(task.title) + '</span>' +
+      '<span class="task-card-meta">' + escapeHTML(formatTaskDate(task.dueDate)) + ' · ' + task.questionCount + '문항</span></span>' +
+      '<span class="task-card-status">' + status + '</span></button>';
   }
 
   function renderAssignments() {
-    var pending = assignments.filter(function (a) { return a.status === '미제출'; });
-
-    var homeList = document.getElementById('home-task-list');
-    if (homeList) {
-      homeList.innerHTML = pending.length ? pending.map(rowHTML).join('') : emptyRowHTML();
-    }
     var allList = document.getElementById('all-task-list');
-    if (allList) {
-      allList.innerHTML = assignments.length ? assignments.map(rowHTML).join('') : emptyRowHTML();
-    }
-    var stat = document.getElementById('stat-pending');
-    if (stat) stat.innerHTML = pending.length + '<span>개</span>';
+    var empty = document.getElementById('assignment-empty');
+    if (allList) allList.innerHTML = assignments.length ? assignments.map(taskCardHTML).join('') : '';
+    if (empty) empty.hidden = assignments.length > 0;
+    var pending = assignments.filter(function (task) {
+      var answer = findAnswer(task.id);
+      return !answer || answer.status !== 'submitted';
+    }).length;
+    var saved = assignments.length - pending;
+    var pendingStat = document.getElementById('stat-pending');
+    var completeStat = document.getElementById('stat-complete');
+    if (pendingStat) pendingStat.innerHTML = pending + '<span>개</span>';
+    if (completeStat) completeStat.innerHTML = saved + '<span>개</span>';
   }
+
+  function renderAnswerRows(task, selections) {
+    var count = Math.max(1, Math.min(50, parseInt(task.questionCount, 10) || 20));
+    var taskSlug = String(task.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'answer';
+    var html = '';
+    for (var question = 1; question <= count; question += 1) {
+      html += '<fieldset class="answer-question"><legend>' + question + '</legend><div class="answer-options">';
+      for (var option = 1; option <= 5; option += 1) {
+        var inputId = 'answer-' + taskSlug + '-' + question + '-' + option;
+        var checked = String(selections[question] || '') === String(option) ? ' checked' : '';
+        html += '<label class="answer-choice" for="' + inputId + '">' +
+          '<input id="' + inputId + '" type="radio" name="answer-' + taskSlug + '-' + question + '" value="' + option + '" data-question="' + question + '" aria-label="문항 ' + question + ', 답 ' + option + '"' + (answerReadOnly ? ' disabled' : '') + checked + '>' +
+          '<span aria-hidden="true">' + option + '</span></label>';
+      }
+      html += '</div></fieldset>';
+    }
+    return html;
+  }
+
+  function stopQrScanner() {
+    qrScanRun += 1;
+    if (qrScanInterval) window.clearInterval(qrScanInterval);
+    qrScanInterval = null;
+    qrScanBusy = false;
+    qrDetector = null;
+    if (qrStream) qrStream.getTracks().forEach(function (track) { track.stop(); });
+    qrStream = null;
+    if (qrVideo) {
+      qrVideo.pause();
+      qrVideo.srcObject = null;
+      qrVideo.hidden = true;
+    }
+    if (qrPlaceholder) qrPlaceholder.hidden = false;
+  }
+
+  function setQrMessage(message, isError) {
+    if (!qrMessage) return;
+    qrMessage.textContent = message || '';
+    qrMessage.classList.toggle('error', !!isError);
+  }
+
+  function setQrCameraMessage(message, isError) {
+    if (!qrCameraMessage) return;
+    qrCameraMessage.textContent = message || '';
+    qrCameraMessage.classList.toggle('error', !!isError);
+  }
+
+  function focusQrCodeInput() {
+    if (!qrCodeInput) return;
+    window.setTimeout(function () {
+      if (qrModal && !qrModal.hidden && qrManualPanel && !qrManualPanel.hidden) qrCodeInput.focus();
+    }, 0);
+  }
+
+  function showQrManual(message, isError) {
+    stopQrScanner();
+    if (qrCameraPanel) qrCameraPanel.hidden = true;
+    if (qrManualPanel) qrManualPanel.hidden = false;
+    setQrMessage(message || 'QR 코드의 과제 고유 코드를 입력해주세요.', !!isError);
+    focusQrCodeInput();
+  }
+
+  function extractQrToken(rawValue) {
+    var value = String(rawValue || '').trim();
+    if (!value || value.length > 1000) return '';
+    if (value.charAt(0) === '{') {
+      try {
+        var payload = JSON.parse(value);
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return '';
+        if (payload.type && payload.type !== 'studing.assignment' && payload.type !== 'studing-assignment') return '';
+        value = payload.qr_token || payload.qrToken || payload.assignment_id || payload.assignmentId || payload.id || '';
+      } catch (error) { return ''; }
+    } else if (/^https?:\/\//i.test(value)) {
+      try {
+        var url = new URL(value);
+        value = url.searchParams.get('qr_token') || url.searchParams.get('assignment_id') || url.searchParams.get('assignment') || url.pathname.split('/').filter(Boolean).pop() || '';
+      } catch (error) { return ''; }
+    }
+    var match = String(value).trim().match(/^(?:studing(?:[-_:\/]assignment)?[:\/#-])?([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i);
+    return match ? match[1].toLowerCase() : '';
+  }
+
+  function resolveQrAssignment(rawValue, fromCamera) {
+    var token = extractQrToken(rawValue);
+    var setMessage = fromCamera ? setQrCameraMessage : setQrMessage;
+    if (!token) {
+      setMessage('유효한 과제 고유 코드가 아닙니다. 코드를 확인해주세요.', true);
+      if (!fromCamera && qrCodeInput) qrCodeInput.focus();
+      return false;
+    }
+    var task = assignments.find(function (item) {
+      return String(item.qrToken || item.id).toLowerCase() === token || String(item.id).toLowerCase() === token;
+    });
+    if (!task) {
+      setMessage('이 계정에 배정된 과제와 연결되지 않은 코드입니다.', true);
+      if (!fromCamera && qrCodeInput) qrCodeInput.focus();
+      return false;
+    }
+    var trigger = qrTrigger || answerOpen;
+    closeQrModal(false);
+    qrTrigger = null;
+    answerTrigger = trigger;
+    openAnswerSheet(task);
+    return true;
+  }
+
+  function startQrScanner() {
+    stopQrScanner();
+    if (qrCameraPanel) qrCameraPanel.hidden = false;
+    if (qrManualPanel) qrManualPanel.hidden = true;
+    if (qrCodeInput) qrCodeInput.value = '';
+    setQrCameraMessage('카메라 권한을 요청하고 있어요…');
+
+    if (window.isSecureContext === false) {
+      showQrManual('보안 연결이 아니라 카메라를 열 수 없습니다. 과제 고유 코드를 입력해주세요.', true);
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showQrManual('이 브라우저에서는 카메라를 사용할 수 없습니다. 과제 고유 코드를 입력해주세요.', true);
+      return;
+    }
+
+    var run = qrScanRun;
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+      .then(function (stream) {
+        if (run !== qrScanRun || !qrModal || qrModal.hidden || !qrCameraPanel || qrCameraPanel.hidden) {
+          stream.getTracks().forEach(function (track) { track.stop(); });
+          return;
+        }
+        if (!window.BarcodeDetector) {
+          stream.getTracks().forEach(function (track) { track.stop(); });
+          showQrManual('카메라 QR 인식을 지원하지 않아 과제 고유 코드를 입력해주세요.', true);
+          return;
+        }
+        try { qrDetector = new window.BarcodeDetector({ formats: ['qr_code'] }); }
+        catch (error) {
+          stream.getTracks().forEach(function (track) { track.stop(); });
+          showQrManual('QR 인식을 시작할 수 없습니다. 과제 고유 코드를 입력해주세요.', true);
+          return;
+        }
+        qrStream = stream;
+        qrVideo.srcObject = stream;
+        qrVideo.hidden = false;
+        if (qrPlaceholder) qrPlaceholder.hidden = true;
+        return qrVideo.play().then(function () {
+          if (run !== qrScanRun) return;
+          setQrCameraMessage('QR 코드를 화면 안에 맞춰주세요.');
+          qrScanInterval = window.setInterval(function () {
+            if (qrScanBusy || !qrDetector || !qrVideo.videoWidth) return;
+            qrScanBusy = true;
+            qrDetector.detect(qrVideo).then(function (codes) {
+              if (run !== qrScanRun) return;
+              if (codes && codes.length && codes[0].rawValue) resolveQrAssignment(codes[0].rawValue, true);
+            }).catch(function () {
+              if (run === qrScanRun) showQrManual('QR 인식에 문제가 생겼어요. 과제 고유 코드를 직접 입력해주세요.', true);
+            }).then(function () { qrScanBusy = false; });
+          }, 280);
+        });
+      }).catch(function (error) {
+        if (run !== qrScanRun) return;
+        var message = error && (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError')
+          ? '카메라 권한이 차단되었거나 거부되었습니다. 브라우저 설정에서 허용하거나 고유 코드를 입력해주세요.'
+          : '카메라를 열지 못했습니다. 고유 코드를 입력하거나 카메라를 다시 시도해주세요.';
+        showQrManual(message, true);
+      });
+  }
+
+  function openQrLookup(trigger) {
+    if (!qrModal) return;
+    qrTrigger = trigger || answerOpen;
+    if (qrCameraPanel) qrCameraPanel.hidden = false;
+    if (qrManualPanel) qrManualPanel.hidden = true;
+    if (qrCodeInput) qrCodeInput.value = '';
+    setQrMessage('');
+    setQrCameraMessage('카메라를 여는 중…');
+    qrModal.hidden = false;
+    if (qrClose) qrClose.focus();
+    startQrScanner();
+  }
+
+  function closeQrModal(restoreFocus) {
+    if (!qrModal || qrModal.hidden) return;
+    stopQrScanner();
+    qrModal.hidden = true;
+    if (restoreFocus) {
+      if (qrTrigger && document.contains(qrTrigger)) qrTrigger.focus();
+      else if (answerOpen) answerOpen.focus();
+    }
+    qrTrigger = null;
+  }
+
+  function openAnswerSheet(task, options) {
+    options = options || {};
+    if (!answerModal || !task || !task.id) return;
+    activeTask = task;
+    answerReadOnly = !!options.readOnly;
+    answerSelections = {};
+    var record = options.answers || findAnswer(task.id);
+    if (record && Array.isArray(record.selectedAnswers)) {
+      record.selectedAnswers.forEach(function (value, index) {
+        if (value) answerSelections[index + 1] = String(value);
+      });
+    }
+    if (answerTitle) answerTitle.textContent = task.title;
+    if (answerDescription) answerDescription.textContent = formatTaskDate(task.dueDate) + ' · 문항별 답 하나를 선택해주세요.';
+    if (answerMessage) answerMessage.textContent = options.readOnly
+      ? (options.answers && options.answers.status === 'submitted' ? '저장된 답안 · 채점 전' : '작성 중인 답안')
+      : '과제가 확인되었습니다. 답안을 선택해주세요.';
+    if (answerList) answerList.innerHTML = renderAnswerRows(task, answerSelections);
+    if (answerSave) {
+      answerSave.hidden = !!options.readOnly;
+      answerSave.disabled = !!options.readOnly;
+    }
+    if (answerCancel) answerCancel.textContent = '닫기';
+    answerReturnToAdmin = !!options.returnToAdmin;
+    answerReturnFocus = options.returnFocus || null;
+    answerModal.hidden = false;
+    if (answerClose) answerClose.focus();
+  }
+
+  function closeAnswerSheet(restoreFocus) {
+    if (!answerModal || answerModal.hidden) return;
+    answerModal.hidden = true;
+    if (answerReturnToAdmin && adminModal) {
+      adminModal.hidden = false;
+      if (answerReturnFocus && document.contains(answerReturnFocus)) answerReturnFocus.focus();
+      else if (adminOpen) adminOpen.focus();
+    } else if (restoreFocus) {
+      if (answerTrigger && document.contains(answerTrigger)) answerTrigger.focus();
+      else if (answerOpen) answerOpen.focus();
+    }
+    answerReturnToAdmin = false;
+    answerReturnFocus = null;
+    answerTrigger = null;
+    activeTask = null;
+  }
+
+  if (answerList) {
+    answerList.addEventListener('change', function (event) {
+      var input = event.target;
+      if (!input || !input.matches('input[data-question]')) return;
+      answerSelections[input.getAttribute('data-question')] = input.value;
+      if (answerMessage) answerMessage.textContent = '';
+    });
+  }
+
+  function persistAnswer() {
+    if (!activeTask || answerReadOnly) return;
+    var count = activeTask.questionCount;
+    var values = [];
+    for (var i = 1; i <= count; i += 1) values.push(answerSelections[i] || '');
+    var answered = values.filter(Boolean).length;
+    var record = {
+      assignmentId: activeTask.id,
+      taskId: activeTask.id,
+      selectedAnswers: values,
+      status: answered === count ? 'submitted' : 'draft',
+      savedAt: new Date().toISOString()
+    };
+    var previousAnswers = submittedAnswers.slice();
+    var existingIndex = submittedAnswers.findIndex(function (item) { return item.taskId === record.taskId; });
+    if (existingIndex >= 0) submittedAnswers[existingIndex] = record;
+    else submittedAnswers.push(record);
+    try {
+      writeLocalLearning(state.id, { tasks: assignments, answers: submittedAnswers });
+      if (answerMessage) answerMessage.textContent = answered === count
+        ? '모든 답안을 저장했어요. 채점 전 상태입니다.'
+        : answered + ' / ' + count + '문항을 저장했어요. 이어서 답을 입력할 수 있어요.';
+      renderAssignments();
+    } catch (err) {
+      submittedAnswers = previousAnswers;
+      if (answerMessage) answerMessage.textContent = '답안을 저장하지 못했어요. 다시 시도해주세요.';
+    }
+  }
+
+  if (answerSave) answerSave.addEventListener('click', persistAnswer);
+  if (answerOpen) answerOpen.addEventListener('click', function () { openQrLookup(answerOpen); });
+  if (qrClose) qrClose.addEventListener('click', function () { closeQrModal(true); });
+  if (qrRetry) qrRetry.addEventListener('click', startQrScanner);
+  if (qrCodeForm) qrCodeForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    if (!qrCodeInput || !qrCodeInput.value.trim()) {
+      setQrMessage('과제 고유 코드를 입력해주세요.', true);
+      if (qrCodeInput) qrCodeInput.focus();
+      return;
+    }
+    resolveQrAssignment(qrCodeInput.value, false);
+  });
+  if (qrModal) qrModal.addEventListener('click', function (event) {
+    if (event.target === qrModal) closeQrModal(true);
+  });
+  if (answerClose) answerClose.addEventListener('click', function () { closeAnswerSheet(true); });
+  if (answerCancel) answerCancel.addEventListener('click', function () { closeAnswerSheet(true); });
+  if (answerModal) answerModal.addEventListener('click', function (event) {
+    if (event.target === answerModal) closeAnswerSheet(true);
+  });
+  var assignmentList = document.getElementById('all-task-list');
+  if (assignmentList) assignmentList.addEventListener('click', function (event) {
+    var button = event.target.closest ? event.target.closest('[data-open-task]') : null;
+    if (!button) return;
+    var task = assignments.find(function (item) { return item.id === button.getAttribute('data-open-task'); });
+    if (task) { answerTrigger = button; openAnswerSheet(task); }
+  });
+
+  /* ================= 멘토 관리센터 ================= */
+  var adminModal = document.getElementById('admin-modal');
+  var adminClose = document.getElementById('admin-close');
+  var resultsMentee = document.getElementById('results-mentee');
+  var resultsList = document.getElementById('results-list');
+
+  function setAdminTab(tab) {
+    document.querySelectorAll('[data-admin-tab]').forEach(function (button) {
+      var active = button.getAttribute('data-admin-tab') === tab;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-selected', active ? 'true' : 'false');
+      var panel = document.getElementById('admin-panel-' + button.getAttribute('data-admin-tab'));
+      if (panel) panel.hidden = !active;
+    });
+    if (tab === 'results' && resultsMentee) {
+      if (mentees.length && !resultsMentee.value) resultsMentee.value = String(mentees[0].id);
+      loadMenteeResults(resultsMentee.value);
+    }
+  }
+
+  document.querySelectorAll('[data-admin-tab]').forEach(function (button) {
+    button.addEventListener('click', function () { setAdminTab(button.getAttribute('data-admin-tab')); });
+  });
+  if (adminOpen && adminModal) adminOpen.addEventListener('click', function () {
+    adminModal.hidden = false;
+    setAdminTab('mentees');
+    loadMentees();
+    var firstTab = document.getElementById('admin-tab-mentees');
+    if (firstTab) firstTab.focus();
+  });
+  function closeAdminModal(restoreFocus) {
+    if (adminModal) adminModal.hidden = true;
+    if (restoreFocus && adminOpen) adminOpen.focus();
+  }
+  if (adminClose) adminClose.addEventListener('click', function () { closeAdminModal(true); });
+  if (adminModal) adminModal.addEventListener('click', function (event) {
+    if (event.target === adminModal) closeAdminModal(true);
+  });
+
+  function readLocalMenteeLearning(accountId) {
+    return Promise.resolve(readLocalLearning(accountId));
+  }
+
+  function renderMenteeResults(data) {
+    if (!resultsList) return;
+    var tasks = normalizeTasks(data.tasks);
+    var answers = normalizeAnswers(data.answers);
+    if (!tasks.length) {
+      resultsList.innerHTML = '<div class="results-empty">아직 부여된 과제가 없어요.</div>';
+      return;
+    }
+    resultsList.innerHTML = tasks.map(function (task) {
+      var answer = findAnswer(task.id, answers);
+      var status = answer ? (answer.status === 'submitted' ? '답안 작성 완료 · 채점 전' : '작성 중') : '답안 대기 중';
+      return '<article class="result-task"><h4>' + escapeHTML(task.title) + '</h4>' +
+        '<p class="row-sub">' + escapeHTML(formatTaskDate(task.dueDate)) + ' · ' + status + '</p>' +
+        (answer ? '<button class="result-answer-open" type="button" data-result-task="' + escapeHTML(task.id) + '">답안 확인</button>' : '') +
+        '</article>';
+    }).join('');
+  }
+
+  function loadMenteeResults(menteeId) {
+    if (!resultsList) return;
+    if (!menteeId) { resultsList.innerHTML = '<div class="results-empty">멘티를 선택하면 과제와 답안 상태를 볼 수 있어요.</div>'; return; }
+    resultsList.innerHTML = '<div class="results-empty">학습 정보를 불러오는 중…</div>';
+    readLocalMenteeLearning(menteeId).then(renderMenteeResults).catch(function () {
+      resultsList.innerHTML = '<div class="results-empty">학습 정보를 불러오지 못했어요.</div>';
+    });
+  }
+
+  if (resultsMentee) resultsMentee.addEventListener('change', function () { loadMenteeResults(resultsMentee.value); });
+  if (resultsList) resultsList.addEventListener('click', function (event) {
+    var button = event.target.closest ? event.target.closest('[data-result-task]') : null;
+    if (!button) return;
+    var menteeId = resultsMentee ? resultsMentee.value : '';
+    var taskId = button.getAttribute('data-result-task');
+    readLocalMenteeLearning(menteeId).then(function (data) {
+      var task = normalizeTasks(data.tasks).find(function (item) { return item.id === taskId; });
+      var answer = findAnswer(taskId, normalizeAnswers(data.answers));
+      if (task && answer) {
+        answerReturnFocus = button;
+        closeAdminModal(false);
+        openAnswerSheet(task, { readOnly: true, answers: answer, returnToAdmin: true, returnFocus: button });
+      }
+    }).catch(function () { setTaskMessage('답안을 불러오지 못했어요.'); });
+  });
 
   /* ================= 탭 전환 ================= */
   var panels = {
@@ -648,7 +1284,10 @@
       if (p) p.hidden = (key !== tab);
     });
     document.querySelectorAll('.nav-btn').forEach(function (btn) {
-      btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
+      var active = btn.getAttribute('data-tab') === tab;
+      btn.classList.toggle('active', active);
+      if (active) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
     });
     if (screens.home) screens.home.scrollTop = 0;
   }
@@ -669,64 +1308,123 @@
     notifSwitch.addEventListener('click', function () {
       var on = notifSwitch.getAttribute('aria-checked') === 'true';
       notifSwitch.setAttribute('aria-checked', on ? 'false' : 'true');
-      saveProgress();
+      saveProgress().catch(function () { /* status banner explains the save failure */ });
     });
   }
 
-  /* ================= 로그아웃 (확인 모달 → 기기 세션 삭제) ================= */
+  /* ================= 내 정보 팝업 · 로그아웃 ================= */
+  var profileModal = document.getElementById('profile-modal');
+  var profileSettingsOpen = document.getElementById('profile-settings-open');
+  var profileClose = document.getElementById('profile-close');
+  var profileSettingsView = document.getElementById('profile-settings-view');
+  var logoutConfirmView = document.getElementById('logout-confirm-view');
   var logoutBtn = document.getElementById('logout-btn');
-  var logoutModal = document.getElementById('logout-modal');
   var logoutCancel = document.getElementById('logout-cancel');
   var logoutConfirm = document.getElementById('logout-confirm');
+  var profileTrigger = null;
 
-  function closeLogoutModal() {
-    if (logoutModal) logoutModal.hidden = true;
+  function closeProfileModal(restoreFocus) {
+    if (profileModal) profileModal.hidden = true;
+    if (logoutConfirmView) logoutConfirmView.hidden = true;
+    if (profileSettingsView) profileSettingsView.hidden = false;
+    if (restoreFocus && profileTrigger && document.contains(profileTrigger)) profileTrigger.focus();
+    profileTrigger = null;
   }
 
-  if (logoutBtn && logoutModal) {
-    logoutBtn.addEventListener('click', function () {
-      logoutModal.hidden = false; /* "정말로 로그아웃 할건가요?" */
-    });
-    if (logoutCancel) logoutCancel.addEventListener('click', closeLogoutModal);
-    logoutModal.addEventListener('click', function (e) {
-      if (e.target === logoutModal) closeLogoutModal(); /* 오버레이 클릭 = 취소 */
-    });
-    if (logoutConfirm) {
-      logoutConfirm.addEventListener('click', function () {
-        clearSession(); /* 기기에 저장된 로그인 정보 삭제 (서버 계정·진도는 유지) */
-        state.id = '';
-        state.name = '';
-        state.birth = '';
-        state.role = '';
-        nameInput.value = '';
-        birthInput.value = '';
-        if (help) {
-          help.classList.remove('error');
-          help.innerHTML = helpHTML;
-        }
-        if (roleBadge) { roleBadge.hidden = true; roleBadge.textContent = ''; }
-        if (adminBlock) adminBlock.hidden = true;
-        clearMenteeList();
-        if (adminMsg) setAdminMsg('');
-        if (notifSwitch) notifSwitch.setAttribute('aria-checked', 'true');
-        answerSubmitted = null; /* 다음 사용자의 progress가 loadProgress에서 반영 */
-        showCtaStatus();
-        stopCamera();
-        closeQrModal();
-        closeManualModal();
-        closeLogoutModal();
-        showTab('home');
-        show('login');
-      });
+  if (profileSettingsOpen && profileModal) profileSettingsOpen.addEventListener('click', function () {
+    profileTrigger = profileSettingsOpen;
+    if (profileSettingsView) profileSettingsView.hidden = false;
+    if (logoutConfirmView) logoutConfirmView.hidden = true;
+    profileModal.hidden = false;
+    if (profileClose) profileClose.focus();
+  });
+  if (profileClose) profileClose.addEventListener('click', function () { closeProfileModal(true); });
+  if (profileModal) profileModal.addEventListener('click', function (event) {
+    if (event.target === profileModal) closeProfileModal(true);
+  });
+  if (logoutBtn) logoutBtn.addEventListener('click', function () {
+    if (profileSettingsView) profileSettingsView.hidden = true;
+    if (logoutConfirmView) logoutConfirmView.hidden = false;
+    if (logoutCancel) logoutCancel.focus();
+  });
+  if (logoutCancel) logoutCancel.addEventListener('click', function () {
+    if (logoutConfirmView) logoutConfirmView.hidden = true;
+    if (profileSettingsView) profileSettingsView.hidden = false;
+    if (logoutBtn) logoutBtn.focus();
+  });
+  if (logoutConfirm) logoutConfirm.addEventListener('click', function () {
+    clearSession();
+    progressLoadVersion += 1;
+    progressSaveVersion += 1;
+    state.id = '';
+    state.name = '';
+    state.birth = '';
+    state.role = '';
+    progressSnapshot = {};
+    assignments = [];
+    submittedAnswers = [];
+    renderAssignments();
+    nameInput.value = '';
+    birthInput.value = '';
+    if (help) { help.classList.remove('error'); help.textContent = ''; }
+    if (roleBadge) { roleBadge.hidden = true; roleBadge.textContent = ''; }
+    if (adminOpen) adminOpen.hidden = true;
+    if (adminModal) adminModal.hidden = true;
+    if (answerModal) answerModal.hidden = true;
+    if (qrModal) qrModal.hidden = true;
+    qrTrigger = null;
+    stopQrScanner();
+    activeTask = null;
+    answerReturnToAdmin = false;
+    answerReturnFocus = null;
+    mentees = [];
+    clearMenteeList();
+    if (adminMsg) setAdminMsg('');
+    if (notifSwitch) { notifSwitch.setAttribute('aria-checked', 'true'); notifSwitch.disabled = false; }
+    closeProfileModal(false);
+    setBusy(false);
+    setSyncStatus('');
+    showTab('home');
+    show('login');
+    nameInput.focus();
+  });
+
+  /* ================= 모달 키보드 접근성 ================= */
+  function activeModalOverlay() {
+    return [pwaGuideModal, qrModal, answerModal, adminModal, profileModal, deleteModal].filter(Boolean).find(function (modal) {
+      return !modal.hidden;
+    }) || null;
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var overlay = activeModalOverlay();
+    if (!overlay) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (overlay === pwaGuideModal) closePwaGuide();
+      else if (overlay === qrModal) closeQrModal(true);
+      else if (overlay === answerModal) closeAnswerSheet(true);
+      else if (overlay === adminModal) closeAdminModal(true);
+      else if (overlay === profileModal) closeProfileModal(true);
+      else if (overlay === deleteModal) closeDeleteModal(true);
+      return;
     }
-  }
+    if (e.key !== 'Tab') return;
+    var focusable = Array.prototype.slice.call(overlay.querySelectorAll(
+      'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+    )).filter(function (el) { return !el.hidden && el.getClientRects().length > 0; });
+    if (!focusable.length) { e.preventDefault(); return; }
+    var first = focusable[0];
+    var last = focusable[focusable.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !overlay.contains(document.activeElement))) {
+      e.preventDefault(); last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !overlay.contains(document.activeElement))) {
+      e.preventDefault(); first.focus();
+    }
+  });
 
   /* ================= 초기화 ================= */
-  var bootSession = getSession();
-  if (bootSession) {
-    restoreSession(bootSession); /* 자동 로그인: 세션 정보로 바로 진입 */
-  } else {
-    renderAssignments();
-    showTab('home');
-  }
+  renderAssignments();
+  showTab('home');
+  window.setTimeout(showPwaGuideIfNeeded, 1000);
 })();
